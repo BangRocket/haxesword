@@ -49,6 +49,7 @@ class Screen {
 	public var playerSheet:SpriteSheet;
 	public var monsterSheet:SpriteSheet;
 	public var gpu:GpuRenderer;
+	public var spriteRegistry:SpriteRegistry;
 
 	// Per-tile-row dispatch table
 	var rowSheet:Vector<SpriteSheet>;
@@ -184,6 +185,71 @@ class Screen {
 				}
 
 				var dst = (x + xp) + (y + yp) * w;
+				if (alpha == 255) {
+					pixels[dst] = rgba;
+				} else {
+					var dstRgba = pixels[dst];
+					var dstR = (dstRgba >> 16) & 255;
+					var dstG = (dstRgba >> 8) & 255;
+					var dstB = dstRgba & 255;
+					var invA = 255 - alpha;
+					var srcR = (rgba >> 16) & 255;
+					var srcG = (rgba >> 8) & 255;
+					var srcB = rgba & 255;
+					var outR = Std.int((srcR * alpha + dstR * invA) / 255);
+					var outG = Std.int((srcG * alpha + dstG * invA) / 255);
+					var outB = Std.int((srcB * alpha + dstB * invA) / 255);
+					pixels[dst] = 0xFF000000 | (outR << 16) | (outG << 8) | outB;
+				}
+			}
+		}
+	}
+
+	public function renderSprite(xp:Int, yp:Int, id:SpriteId, flip:Int = 0):Void {
+		if (id.isNone() || spriteRegistry == null) return;
+
+		var info = spriteRegistry.lookup(id);
+		var atlasSheet = info.sheet;
+		var src = atlasSheet.atlas.sheet;
+		var sw = atlasSheet.spriteW;
+		var sh = atlasSheet.spriteH;
+		var srcOriginX = atlasSheet.pixelOffsetX + info.col * sw;
+		var srcOriginY = atlasSheet.pixelOffsetY + info.row * sh;
+
+		var palette = id.isPalette();
+		var colors:Int = 0;
+		if (palette) {
+			colors = spriteRegistry.palettes.get(id.getColorIndex());
+		}
+
+		xp -= xOffset;
+		yp -= yOffset;
+
+		var mirrorX = (flip & BIT_MIRROR_X) > 0;
+		var mirrorY = (flip & BIT_MIRROR_Y) > 0;
+
+		for (y in 0...sh) {
+			var ys = mirrorY ? (sh - 1 - y) : y;
+			var dy = y + yp;
+			if (dy < 0 || dy >= h) continue;
+			for (x in 0...sw) {
+				var dx = x + xp;
+				if (dx < 0 || dx >= w) continue;
+				var xs = mirrorX ? (sw - 1 - x) : x;
+				var srcIdx = (srcOriginX + xs) + (srcOriginY + ys) * src.width;
+				var rgba = src.rgbaPixels[srcIdx];
+				var alpha = (rgba >>> 24) & 255;
+				if (alpha == 0) continue;
+
+				if (palette && src.grayscaleMask[srcIdx]) {
+					var palIdx = (colors >> (src.pixels[srcIdx] * 8)) & 255;
+					if (palIdx < 255) {
+						pixels[dx + dy * w] = Screen.palette[palIdx];
+					}
+					continue;
+				}
+
+				var dst = dx + dy * w;
 				if (alpha == 255) {
 					pixels[dst] = rgba;
 				} else {
