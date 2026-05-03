@@ -208,6 +208,14 @@ class Screen {
 	public function renderSprite(xp:Int, yp:Int, id:SpriteId, flip:Int = 0):Void {
 		if (id.isNone() || spriteRegistry == null) return;
 
+		xp -= xOffset;
+		yp -= yOffset;
+
+		if (gpu != null) {
+			gpu.addSprite(xp, yp, spriteRegistry, id, flip);
+			return;
+		}
+
 		var info = spriteRegistry.lookup(id);
 		var atlasSheet = info.sheet;
 		var src = atlasSheet.atlas.sheet;
@@ -221,9 +229,6 @@ class Screen {
 		if (palette) {
 			colors = spriteRegistry.palettes.get(id.getColorIndex());
 		}
-
-		xp -= xOffset;
-		yp -= yOffset;
 
 		var mirrorX = (flip & BIT_MIRROR_X) > 0;
 		var mirrorY = (flip & BIT_MIRROR_Y) > 0;
