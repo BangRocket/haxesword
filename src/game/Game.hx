@@ -44,6 +44,7 @@ class Game extends Engine {
 	var staminaFlashHiId:engine.gfx.SpriteId;
 	var hotbarSlotSelectedId:engine.gfx.SpriteId;
 	var hotbarSlotUnselectedId:engine.gfx.SpriteId;
+	var activeItemCornerId:engine.gfx.SpriteId;
 
 	public static function main() {
 		hxd.Res.initLocal();
@@ -81,6 +82,7 @@ class Game extends Engine {
 		spriteRegistry = new SpriteRegistry();
 		AtlasLoader.loadManifest("atlases/test.json", spriteRegistry);
 		AtlasLoader.loadManifest("atlases/ui.json", spriteRegistry);
+		AtlasLoader.loadManifest("atlases/icons.json", spriteRegistry);
 		screen.spriteRegistry = spriteRegistry;
 		heartFullId = spriteRegistry.get("HEART_FULL");
 		heartEmptyId = spriteRegistry.get("HEART_EMPTY");
@@ -90,6 +92,7 @@ class Game extends Engine {
 		staminaFlashHiId = spriteRegistry.get("STAMINA_FLASH_HI");
 		hotbarSlotSelectedId = spriteRegistry.get("HOTBAR_SLOT_SELECTED");
 		hotbarSlotUnselectedId = spriteRegistry.get("HOTBAR_SLOT_UNSELECTED");
+		activeItemCornerId = spriteRegistry.get("ACTIVE_ITEM_CORNER");
 		var aId = spriteRegistry.get("TEST_TILE_A");
 		var look = spriteRegistry.lookup(aId);
 		trace('[atlas-smoke] sprites=${spriteRegistry.spriteCount()} anims=${spriteRegistry.animCount()} sheets=${spriteRegistry.sheets.length} palettes=${spriteRegistry.palettes.count()} TEST_TILE_A=sheet:${look.sheet.name} col:${look.col} row:${look.row} palette=${aId.isPalette()}');
@@ -268,10 +271,10 @@ class Game extends Engine {
 		if (player.activeItem != null) {
 			var ax = startX + player.hotbarSelection * slotSize;
 			var ay = startY;
-			screen.render(ax - 1, ay - 1, 0, 0, 0, screen.colorSheet);
-			screen.render(ax + slotSize, ay - 1, 0, 0, 0, screen.colorSheet);
-			screen.render(ax - 1, ay + slotSize, 0, 0, 0, screen.colorSheet);
-			screen.render(ax + slotSize, ay + slotSize, 0, 0, 0, screen.colorSheet);
+			screen.renderSprite(ax - 1, ay - 1, activeItemCornerId);
+			screen.renderSprite(ax + slotSize, ay - 1, activeItemCornerId);
+			screen.renderSprite(ax - 1, ay + slotSize, activeItemCornerId);
+			screen.renderSprite(ax + slotSize, ay + slotSize, activeItemCornerId);
 		}
 	}
 

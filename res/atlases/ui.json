@@ -22,8 +22,8 @@
     "HEART_FULL":              { "sheet": "ui_8", "col": 0, "row": 6, "color": "PAL_HEART_FULL" },
     "HEART_EMPTY":             { "sheet": "ui_8", "col": 0, "row": 6, "color": "PAL_HEART_EMPTY" },
     "HUD_BG_BLACK":            { "sheet": "ui_8", "col": 0, "row": 6, "color": "PAL_HUD_BG_BLACK" },
-    "HOTBAR_SLOT_SELECTED":    { "sheet": "ui_8", "col": 0, "row": 6, "color": "PAL_HOTBAR_SLOT_SELECTED" },
-    "HOTBAR_SLOT_UNSELECTED":  { "sheet": "ui_8", "col": 0, "row": 6, "color": "PAL_HOTBAR_SLOT_UNSELECTED" },
+    "HOTBAR_SLOT_SELECTED":    { "sheet": "ui_8", "col": 22, "row": 25, "color": "PAL_HOTBAR_SLOT_SELECTED" },
+    "HOTBAR_SLOT_UNSELECTED":  { "sheet": "ui_8", "col": 22, "row": 25, "color": "PAL_HOTBAR_SLOT_UNSELECTED" },
     "STAMINA_FULL":            { "sheet": "ui_8", "col": 1, "row": 6, "color": "PAL_STAMINA_FULL" },
     "STAMINA_LOW":             { "sheet": "ui_8", "col": 1, "row": 6, "color": "PAL_STAMINA_LOW" },
     "STAMINA_FLASH_HI":        { "sheet": "ui_8", "col": 1, "row": 6, "color": "PAL_STAMINA_FLASH_HI" }
