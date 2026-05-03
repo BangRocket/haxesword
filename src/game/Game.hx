@@ -1,9 +1,11 @@
 package game;
 
 import engine.Engine;
+import engine.gfx.AtlasLoader;
 import engine.gfx.Color;
 import engine.gfx.Font;
 import engine.gfx.Screen;
+import engine.gfx.SpriteRegistry;
 import engine.gfx.SpriteSheet;
 import engine.level.Level;
 import engine.level.tile.Tile;
@@ -66,6 +68,13 @@ class Game extends Engine {
 		Tile.init();
 		Resource.init();
 		Crafting.init();
+
+		var registry = new SpriteRegistry();
+		AtlasLoader.loadManifest("atlases/test.json", registry);
+		var aId = registry.get("TEST_TILE_A");
+		var look = registry.lookup(aId);
+		trace('[atlas-smoke] sprites=${registry.spriteCount()} anims=${registry.animCount()} sheets=${registry.sheets.length} TEST_TILE_A=sheet:${look.sheet.name} col:${look.col} row:${look.row}');
+
 		resetGame();
 		setMenu(new TitleMenu());
 	}
