@@ -72,6 +72,7 @@ class Game extends Engine {
 
 		spriteRegistry = new SpriteRegistry();
 		AtlasLoader.loadManifest("atlases/test.json", spriteRegistry);
+		AtlasLoader.loadManifest("atlases/ui.json", spriteRegistry);
 		screen.spriteRegistry = spriteRegistry;
 		var aId = spriteRegistry.get("TEST_TILE_A");
 		var look = spriteRegistry.lookup(aId);

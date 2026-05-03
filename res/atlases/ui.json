@@ -1,0 +1,19 @@
+{
+  "atlases": [
+    {
+      "name": "ui",
+      "image": "sprites/sprites_ui.png",
+      "sheets": [
+        { "name": "ui_8", "x": 0, "y": 0, "spriteW": 8, "spriteH": 8, "cols": 32, "rows": 32 }
+      ]
+    }
+  ],
+  "palettes": {
+    "PAL_HEART_FULL":  [0, 200, 500, 533],
+    "PAL_HEART_EMPTY": [0, 100, 0, 0]
+  },
+  "sprites": {
+    "HEART_FULL":  { "sheet": "ui_8", "col": 0, "row": 6, "color": "PAL_HEART_FULL" },
+    "HEART_EMPTY": { "sheet": "ui_8", "col": 0, "row": 6, "color": "PAL_HEART_EMPTY" }
+  }
+}
