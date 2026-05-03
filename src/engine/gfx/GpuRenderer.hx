@@ -28,6 +28,8 @@ class GpuRenderer {
 
 	// Atlas-path cache: id -> flip -> tile
 	var spriteCacheMap:haxe.ds.IntMap<haxe.ds.IntMap<H2dTile>>;
+	// Colored-atlas cache: id -> colors -> flip -> tile
+	var coloredSpriteCacheMap:haxe.ds.IntMap<haxe.ds.IntMap<haxe.ds.IntMap<H2dTile>>>;
 
 	// Sheet dispatch table (mirrors Screen's)
 	var rowSheet:Vector<SpriteSheet>;
@@ -62,6 +64,7 @@ class GpuRenderer {
 
 		cacheMap = new haxe.ds.IntMap<H2dTile>();
 		spriteCacheMap = new haxe.ds.IntMap<haxe.ds.IntMap<H2dTile>>();
+		coloredSpriteCacheMap = new haxe.ds.IntMap<haxe.ds.IntMap<haxe.ds.IntMap<H2dTile>>>();
 
 		tileGroup = new TileGroup(atlasTile, scene);
 		tileGroup.smooth = false;
@@ -94,6 +97,7 @@ class GpuRenderer {
 		// Invalidate cache since sheets changed
 		cacheMap = new haxe.ds.IntMap<H2dTile>();
 		spriteCacheMap = new haxe.ds.IntMap<haxe.ds.IntMap<H2dTile>>();
+		coloredSpriteCacheMap = new haxe.ds.IntMap<haxe.ds.IntMap<haxe.ds.IntMap<H2dTile>>>();
 		nextSlot = 0;
 	}
 
@@ -245,6 +249,74 @@ class GpuRenderer {
 				if (alpha == 0) continue;
 
 				if (palette && src.grayscaleMask[srcIdx]) {
+					var palIdx = (colors >> (src.pixels[srcIdx] * 8)) & 255;
+					if (palIdx < 255) {
+						atlasPixels.setPixel(ax + px, ay + py, Screen.palette[palIdx]);
+					}
+					continue;
+				}
+
+				atlasPixels.setPixel(ax + px, ay + py, rgba);
+			}
+		}
+
+		atlasDirty = true;
+		return atlasTile.sub(ax, ay, sw, sh);
+	}
+
+	public function addColoredSprite(xp:Int, yp:Int, registry:SpriteRegistry, id:SpriteId, colors:Int, flip:Int) {
+		if (id.isNone()) return;
+		var idInt:Int = id;
+		var byColors = coloredSpriteCacheMap.get(idInt);
+		if (byColors == null) {
+			byColors = new haxe.ds.IntMap<haxe.ds.IntMap<H2dTile>>();
+			coloredSpriteCacheMap.set(idInt, byColors);
+		}
+		var byFlip = byColors.get(colors);
+		if (byFlip == null) {
+			byFlip = new haxe.ds.IntMap<H2dTile>();
+			byColors.set(colors, byFlip);
+		}
+		var tile = byFlip.get(flip);
+		if (tile == null) {
+			tile = renderCacheColoredSprite(registry, id, colors, flip);
+			byFlip.set(flip, tile);
+		}
+		tileGroup.add(xp, yp, tile);
+	}
+
+	function renderCacheColoredSprite(registry:SpriteRegistry, id:SpriteId, colors:Int, flip:Int):H2dTile {
+		var info = registry.lookup(id);
+		var atlasSheet = info.sheet;
+		var src = atlasSheet.atlas.sheet;
+		var sw = atlasSheet.spriteW;
+		var sh = atlasSheet.spriteH;
+		if (sw > TILE_SIZE || sh > TILE_SIZE) {
+			throw 'GpuRenderer.addColoredSprite: sprite ${sw}x${sh} exceeds slot ${TILE_SIZE}x${TILE_SIZE}';
+		}
+		var srcOriginX = atlasSheet.pixelOffsetX + info.col * sw;
+		var srcOriginY = atlasSheet.pixelOffsetY + info.row * sh;
+
+		if (nextSlot >= MAX_SLOTS) return atlasTile.sub(0, 0, sw, sh);
+		var slot = nextSlot++;
+		var ax = (slot % TILES_PER_ROW) * TILE_SIZE;
+		var ay = Std.int(slot / TILES_PER_ROW) * TILE_SIZE;
+
+		var mirrorX = (flip & 0x01) > 0;
+		var mirrorY = (flip & 0x02) > 0;
+
+		for (py in 0...TILE_SIZE) for (px in 0...TILE_SIZE) atlasPixels.setPixel(ax + px, ay + py, 0x00000000);
+
+		for (py in 0...sh) {
+			var ys = mirrorY ? (sh - 1 - py) : py;
+			for (px in 0...sw) {
+				var xs = mirrorX ? (sw - 1 - px) : px;
+				var srcIdx = (srcOriginX + xs) + (srcOriginY + ys) * src.width;
+				var rgba = src.rgbaPixels[srcIdx];
+				var alpha = (rgba >>> 24) & 255;
+				if (alpha == 0) continue;
+
+				if (src.grayscaleMask[srcIdx]) {
 					var palIdx = (colors >> (src.pixels[srcIdx] * 8)) & 255;
 					if (palIdx < 255) {
 						atlasPixels.setPixel(ax + px, ay + py, Screen.palette[palIdx]);

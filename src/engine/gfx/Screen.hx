@@ -275,6 +275,54 @@ class Screen {
 		}
 	}
 
+	public function renderSpriteColored(xp:Int, yp:Int, id:SpriteId, colors:Int, flip:Int = 0):Void {
+		if (id.isNone() || spriteRegistry == null) return;
+
+		xp -= xOffset;
+		yp -= yOffset;
+
+		if (gpu != null) {
+			gpu.addColoredSprite(xp, yp, spriteRegistry, id, colors, flip);
+			return;
+		}
+
+		var info = spriteRegistry.lookup(id);
+		var atlasSheet = info.sheet;
+		var src = atlasSheet.atlas.sheet;
+		var sw = atlasSheet.spriteW;
+		var sh = atlasSheet.spriteH;
+		var srcOriginX = atlasSheet.pixelOffsetX + info.col * sw;
+		var srcOriginY = atlasSheet.pixelOffsetY + info.row * sh;
+
+		var mirrorX = (flip & BIT_MIRROR_X) > 0;
+		var mirrorY = (flip & BIT_MIRROR_Y) > 0;
+
+		for (y in 0...sh) {
+			var ys = mirrorY ? (sh - 1 - y) : y;
+			var dy = y + yp;
+			if (dy < 0 || dy >= h) continue;
+			for (x in 0...sw) {
+				var dx = x + xp;
+				if (dx < 0 || dx >= w) continue;
+				var xs = mirrorX ? (sw - 1 - x) : x;
+				var srcIdx = (srcOriginX + xs) + (srcOriginY + ys) * src.width;
+				var rgba = src.rgbaPixels[srcIdx];
+				var alpha = (rgba >>> 24) & 255;
+				if (alpha == 0) continue;
+
+				if (src.grayscaleMask[srcIdx]) {
+					var palIdx = (colors >> (src.pixels[srcIdx] * 8)) & 255;
+					if (palIdx < 255) {
+						pixels[dx + dy * w] = Screen.palette[palIdx];
+					}
+					continue;
+				}
+
+				pixels[dx + dy * w] = rgba;
+			}
+		}
+	}
+
 	public inline function setOffset(xOffset:Int, yOffset:Int) {
 		this.xOffset = xOffset;
 		this.yOffset = yOffset;
