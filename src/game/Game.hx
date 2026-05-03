@@ -35,6 +35,7 @@ class Game extends Engine {
 	public var player:Player;
 	public var menu:Menu;
 	public var hasWon = false;
+	public var spriteRegistry:SpriteRegistry;
 
 	public static function main() {
 		hxd.Res.initLocal();
@@ -69,11 +70,12 @@ class Game extends Engine {
 		Resource.init();
 		Crafting.init();
 
-		var registry = new SpriteRegistry();
-		AtlasLoader.loadManifest("atlases/test.json", registry);
-		var aId = registry.get("TEST_TILE_A");
-		var look = registry.lookup(aId);
-		trace('[atlas-smoke] sprites=${registry.spriteCount()} anims=${registry.animCount()} sheets=${registry.sheets.length} TEST_TILE_A=sheet:${look.sheet.name} col:${look.col} row:${look.row}');
+		spriteRegistry = new SpriteRegistry();
+		AtlasLoader.loadManifest("atlases/test.json", spriteRegistry);
+		screen.spriteRegistry = spriteRegistry;
+		var aId = spriteRegistry.get("TEST_TILE_A");
+		var look = spriteRegistry.lookup(aId);
+		trace('[atlas-smoke] sprites=${spriteRegistry.spriteCount()} anims=${spriteRegistry.animCount()} sheets=${spriteRegistry.sheets.length} palettes=${spriteRegistry.palettes.count()} TEST_TILE_A=sheet:${look.sheet.name} col:${look.col} row:${look.row} palette=${aId.isPalette()}');
 
 		resetGame();
 		setMenu(new TitleMenu());
@@ -186,6 +188,11 @@ class Game extends Engine {
 			menu.render(screen);
 		} else {
 			renderGui();
+		}
+
+		// SMOKE: atlas render path — remove once a real consumer migrates.
+		if (spriteRegistry != null) {
+			screen.renderSprite(4, 4, spriteRegistry.get("TEST_TILE_A"));
 		}
 		if (!hxd.Window.getInstance().isFocused) renderFocusNagger();
 
