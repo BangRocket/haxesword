@@ -14,6 +14,14 @@ class Font {
 
 	static inline var UPPER_DELTA = "a".code - "A".code;
 
+	public static var glyphIds:Array<SpriteId>;
+
+	public static function init(registry:SpriteRegistry):Void {
+		glyphIds = [];
+		for (col in 0...32) glyphIds.push(registry.defineSprite('FONT_R0_${col}', "ui_8", col, 24));
+		for (col in 0...32) glyphIds.push(registry.defineSprite('FONT_R1_${col}', "icons_8", col, 31));
+	}
+
 	public static function draw(msg:String, screen:Screen, x:Int, y:Int, col:Int) {
 		for (i in 0...msg.length) {
 			var code = msg.charCodeAt(i);
@@ -21,7 +29,7 @@ class Font {
 			if (code >= "a".code && code <= "z".code) code -= UPPER_DELTA;
 			var ix = charMap.get(code);
 			if (ix != null) {
-				screen.render(x + i * 8, y, ix + 30 * 32, col, 0);
+				screen.renderSpriteColored(x + i * 8, y, glyphIds[ix], col, 0);
 			}
 		}
 	}

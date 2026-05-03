@@ -83,6 +83,7 @@ class Game extends Engine {
 		AtlasLoader.loadManifest("atlases/test.json", spriteRegistry);
 		AtlasLoader.loadManifest("atlases/ui.json", spriteRegistry);
 		AtlasLoader.loadManifest("atlases/icons.json", spriteRegistry);
+		Font.init(spriteRegistry);
 		screen.spriteRegistry = spriteRegistry;
 		heartFullId = spriteRegistry.get("HEART_FULL");
 		heartEmptyId = spriteRegistry.get("HEART_EMPTY");
