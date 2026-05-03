@@ -38,6 +38,12 @@ class Game extends Engine {
 	public var spriteRegistry:SpriteRegistry;
 	var heartFullId:engine.gfx.SpriteId;
 	var heartEmptyId:engine.gfx.SpriteId;
+	var hudBgBlackId:engine.gfx.SpriteId;
+	var staminaFullId:engine.gfx.SpriteId;
+	var staminaLowId:engine.gfx.SpriteId;
+	var staminaFlashHiId:engine.gfx.SpriteId;
+	var hotbarSlotSelectedId:engine.gfx.SpriteId;
+	var hotbarSlotUnselectedId:engine.gfx.SpriteId;
 
 	public static function main() {
 		hxd.Res.initLocal();
@@ -78,6 +84,12 @@ class Game extends Engine {
 		screen.spriteRegistry = spriteRegistry;
 		heartFullId = spriteRegistry.get("HEART_FULL");
 		heartEmptyId = spriteRegistry.get("HEART_EMPTY");
+		hudBgBlackId = spriteRegistry.get("HUD_BG_BLACK");
+		staminaFullId = spriteRegistry.get("STAMINA_FULL");
+		staminaLowId = spriteRegistry.get("STAMINA_LOW");
+		staminaFlashHiId = spriteRegistry.get("STAMINA_FLASH_HI");
+		hotbarSlotSelectedId = spriteRegistry.get("HOTBAR_SLOT_SELECTED");
+		hotbarSlotUnselectedId = spriteRegistry.get("HOTBAR_SLOT_UNSELECTED");
 		var aId = spriteRegistry.get("TEST_TILE_A");
 		var look = spriteRegistry.lookup(aId);
 		trace('[atlas-smoke] sprites=${spriteRegistry.spriteCount()} anims=${spriteRegistry.animCount()} sheets=${spriteRegistry.sheets.length} palettes=${spriteRegistry.palettes.count()} TEST_TILE_A=sheet:${look.sheet.name} col:${look.col} row:${look.row} palette=${aId.isPalette()}');
@@ -203,23 +215,20 @@ class Game extends Engine {
 	function renderGui() {
 		for (y in 0...2) {
 			for (x in 0...20) {
-				screen.render(x * 8, screen.h - 16 + y * 8, 0 + 12 * 32, Color.get(0, 0, 0, 0), 0);
+				screen.renderSprite(x * 8, screen.h - 16 + y * 8, hudBgBlackId);
 			}
 		}
 
 		for (i in 0...10) {
 			screen.renderSprite(i * 8, screen.h - 16, i < player.health ? heartFullId : heartEmptyId);
 
+			var staminaId:engine.gfx.SpriteId;
 			if (player.staminaRechargeDelay > 0) {
-				if (Std.int(player.staminaRechargeDelay / 4) % 2 == 0)
-					screen.render(i * 8, screen.h - 8, 1 + 12 * 32, Color.get(0, 555, 0, 0), 0);
-				else
-					screen.render(i * 8, screen.h - 8, 1 + 12 * 32, Color.get(0, 110, 0, 0), 0);
-			} else if (i < player.stamina) {
-				screen.render(i * 8, screen.h - 8, 1 + 12 * 32, Color.get(0, 220, 550, 553), 0);
+				staminaId = (Std.int(player.staminaRechargeDelay / 4) % 2 == 0) ? staminaFlashHiId : staminaLowId;
 			} else {
-				screen.render(i * 8, screen.h - 8, 1 + 12 * 32, Color.get(0, 110, 0, 0), 0);
+				staminaId = (i < player.stamina) ? staminaFullId : staminaLowId;
 			}
+			screen.renderSprite(i * 8, screen.h - 8, staminaId);
 		}
 		if (player.activeItem != null) {
 			player.activeItem.renderInventory(screen, 10 * 8, screen.h - 16);
@@ -240,8 +249,7 @@ class Game extends Engine {
 			var sy = startY;
 			var isSelected = (i == player.hotbarSelection && player.activeItem == null);
 
-			var bgCol = isSelected ? Color.get(0, 555, 555, 555) : Color.get(0, 111, 111, 111);
-			screen.render(sx, sy, 0 + 12 * 32, bgCol, 0);
+			screen.renderSprite(sx, sy, isSelected ? hotbarSlotSelectedId : hotbarSlotUnselectedId);
 
 			var item = player.hotbar[i];
 			if (item != null) {
