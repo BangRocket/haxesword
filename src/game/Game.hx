@@ -195,10 +195,6 @@ class Game extends Engine {
 			renderGui();
 		}
 
-		// SMOKE: atlas render path — remove once a real consumer migrates.
-		if (spriteRegistry != null) {
-			screen.renderSprite(4, 4, spriteRegistry.get("TEST_TILE_A"));
-		}
 		if (!hxd.Window.getInstance().isFocused) renderFocusNagger();
 
 		gpuRenderer.endFrame();
