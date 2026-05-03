@@ -7,6 +7,7 @@ class SpriteRegistry {
 	var byName:Map<String, SpriteId> = new Map();
 	var animByName:Map<String, Array<SpriteId>> = new Map();
 	var compositeByName:Map<String, CompositeSprite> = new Map();
+	public var palettes:PaletteRegistry = new PaletteRegistry();
 
 	public function new() {}
 
@@ -27,6 +28,14 @@ class SpriteRegistry {
 		var id = SpriteId.packAddress(idx, spriteIdx);
 		byName.set(name, id);
 		return id;
+	}
+
+	public inline function rebindSprite(name:String, id:SpriteId):Void {
+		byName.set(name, id);
+	}
+
+	public inline function definePalette(name:String, colors:Int):Int {
+		return palettes.define(name, colors);
 	}
 
 	public function defineAnim(name:String, sheetName:String, frames:Array<{c:Int, r:Int}>):Array<SpriteId> {
