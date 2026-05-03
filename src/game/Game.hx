@@ -36,6 +36,8 @@ class Game extends Engine {
 	public var menu:Menu;
 	public var hasWon = false;
 	public var spriteRegistry:SpriteRegistry;
+	var heartFullId:engine.gfx.SpriteId;
+	var heartEmptyId:engine.gfx.SpriteId;
 
 	public static function main() {
 		hxd.Res.initLocal();
@@ -74,6 +76,8 @@ class Game extends Engine {
 		AtlasLoader.loadManifest("atlases/test.json", spriteRegistry);
 		AtlasLoader.loadManifest("atlases/ui.json", spriteRegistry);
 		screen.spriteRegistry = spriteRegistry;
+		heartFullId = spriteRegistry.get("HEART_FULL");
+		heartEmptyId = spriteRegistry.get("HEART_EMPTY");
 		var aId = spriteRegistry.get("TEST_TILE_A");
 		var look = spriteRegistry.lookup(aId);
 		trace('[atlas-smoke] sprites=${spriteRegistry.spriteCount()} anims=${spriteRegistry.animCount()} sheets=${spriteRegistry.sheets.length} palettes=${spriteRegistry.palettes.count()} TEST_TILE_A=sheet:${look.sheet.name} col:${look.col} row:${look.row} palette=${aId.isPalette()}');
@@ -208,10 +212,7 @@ class Game extends Engine {
 		}
 
 		for (i in 0...10) {
-			if (i < player.health)
-				screen.render(i * 8, screen.h - 16, 0 + 12 * 32, Color.get(0, 200, 500, 533), 0);
-			else
-				screen.render(i * 8, screen.h - 16, 0 + 12 * 32, Color.get(0, 100, 0, 0), 0);
+			screen.renderSprite(i * 8, screen.h - 16, i < player.health ? heartFullId : heartEmptyId);
 
 			if (player.staminaRechargeDelay > 0) {
 				if (Std.int(player.staminaRechargeDelay / 4) % 2 == 0)
