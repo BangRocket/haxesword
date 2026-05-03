@@ -181,9 +181,20 @@ git commit -m "chore(game): drop TEST_TILE_A smoke draw — heart migration cove
 
 ---
 
-## Out of Scope (deferred to slice 2+)
+## Slice 2 — stamina, hotbar slot bg, black HUD strip (LANDED)
 
-- Stamina / hotbar slot bg / black HUD strip (slice 2 — same uiSheet, same address as heart with different palettes)
-- Item icons, tile rendering, player/monster animations, font glyphs
+Same uiSheet. Six sprites, six palettes, all reusing the heart/bolt source addresses with distinct palettes:
+
+- `HUD_BG_BLACK` (heart address, all-zero palette) — replaces the 20×2 black-strip stamp.
+- `STAMINA_FULL` / `STAMINA_LOW` / `STAMINA_FLASH_HI` (bolt address, three palettes) — replaces the stamina state machine.
+- `HOTBAR_SLOT_SELECTED` / `HOTBAR_SLOT_UNSELECTED` (heart address, two palettes) — replaces the slot-background loop.
+
+Touched: `res/atlases/ui.json` (palettes + sprites), `src/game/Game.hx` (cached SpriteIds, replaced four `screen.render` call sites). Verified visually: identical to legacy, including stamina-recharge flash.
+
+## Out of Scope (deferred to slice 3+)
+
+- Active-item corner indicators (use `screen.colorSheet` = icons.png — needs its own atlas manifest)
+- Hotbar number labels + item count text (font glyph migration)
+- Item icons, tile rendering, player/monster animations
 - Retiring `Screen.render` and `GpuRenderer.addTile`
 - Removing the placeholder `res/atlases/test.{png,json}` and the `Game.init` atlas-smoke trace
