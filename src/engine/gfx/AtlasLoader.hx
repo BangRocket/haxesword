@@ -1,5 +1,6 @@
 package engine.gfx;
 
+import engine.gfx.Color;
 import engine.gfx.CompositeSprite.CompositePart;
 import haxe.Json;
 
@@ -23,16 +24,35 @@ class AtlasLoader {
 			registry.registerAtlas(atlas);
 		}
 
+		if (data.palettes != null) {
+			var pals:Dynamic = data.palettes;
+			for (name in Reflect.fields(pals)) {
+				var arr:Array<Int> = Reflect.field(pals, name);
+				var packed = Color.get(arr[0], arr[1], arr[2], arr[3]);
+				registry.definePalette(name, packed);
+			}
+		}
+
 		var spritesData:Dynamic = data.sprites;
 		if (spritesData != null) {
 			for (name in Reflect.fields(spritesData)) {
 				var entry:Dynamic = Reflect.field(spritesData, name);
 				if (entry.frames != null) {
 					var frames:Array<Array<Int>> = entry.frames;
-					registry.defineAnim(name, entry.sheet,
+					var ids = registry.defineAnim(name, entry.sheet,
 						[for (f in frames) {c: f[0], r: f[1]}]);
+					if (entry.color != null) {
+						var palIdx = registry.palettes.indexOf(entry.color);
+						for (i in 0...ids.length) {
+							registry.rebindSprite('$name#$i', ids[i].withPalette(palIdx));
+						}
+					}
 				} else {
-					registry.defineSprite(name, entry.sheet, entry.col, entry.row);
+					var id = registry.defineSprite(name, entry.sheet, entry.col, entry.row);
+					if (entry.color != null) {
+						var palIdx = registry.palettes.indexOf(entry.color);
+						registry.rebindSprite(name, id.withPalette(palIdx));
+					}
 				}
 			}
 		}

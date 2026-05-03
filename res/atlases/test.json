@@ -8,8 +8,11 @@
       ]
     }
   ],
+  "palettes": {
+    "PAL_TEST": [555, 333, 111, -1]
+  },
   "sprites": {
-    "TEST_TILE_A": { "sheet": "test_8", "col": 0, "row": 0 },
+    "TEST_TILE_A": { "sheet": "test_8", "col": 0, "row": 0, "color": "PAL_TEST" },
     "TEST_TILE_B": { "sheet": "test_8", "col": 1, "row": 0 },
     "TEST_HERO_WALK_N": {
       "sheet": "test_8",
