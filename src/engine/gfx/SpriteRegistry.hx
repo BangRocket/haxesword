@@ -24,7 +24,7 @@ class SpriteRegistry {
 		if (idx == null) throw 'Unknown sheet: $sheetName';
 		var sheet = sheets[idx];
 		var spriteIdx = col + row * sheet.cols;
-		var id = SpriteId.pack(idx, spriteIdx);
+		var id = SpriteId.packAddress(idx, spriteIdx);
 		byName.set(name, id);
 		return id;
 	}
