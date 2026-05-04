@@ -8,6 +8,7 @@ import engine.gfx.SpriteRegistry;
 import engine.level.tile.Tile;
 import engine.screen.Menu;
 import game.screen.TitleMenu;
+import game.screen.TownScreen;
 import hxd.Key as HxdKey;
 import hxd.Window;
 import strategy.army.Army;
@@ -30,6 +31,7 @@ import strategy.world.Pathfinder;
 import strategy.world.ResourceKind;
 import strategy.world.ResourcePile;
 import strategy.world.StairLink;
+import strategy.world.Town;
 import strategy.world.WanderingStack;
 import strategy.world.World;
 
@@ -175,6 +177,10 @@ class Game extends Engine {
 		surface.addObject(new Mine(12, 13,         Gold,    1000));
 		surface.addObject(new Mine(8,  10,         Crystal, 1));
 
+		// Phase 13 demo: a neutral Castle town just south of the hero.
+		// Walking onto it captures it and opens the TownScreen.
+		surface.addObject(new Town(11, 11, strategy.world.Faction.CASTLE, "Stonehold"));
+
 		var human = new Player(0, "Human",  true,  new Resources({gold: 5000, wood: 10, ore: 10}));
 		var ai    = new Player(1, "AI",     false, new Resources({gold: 2000}));
 		human.heroes.push(hero);
@@ -261,6 +267,17 @@ class Game extends Engine {
 			heroMover.pendingCombatStack = null;
 			launchCombat(hero, stack);
 		}
+		// Phase 13: hero halted adjacent to (and captured) a town.
+		if (heroMover.pendingTownVisit != null) {
+			var town = heroMover.pendingTownVisit;
+			heroMover.pendingTownVisit = null;
+			openTownScreen(town);
+		}
+	}
+
+	function openTownScreen(town:Town):Void {
+		var current = gameState.players[0];
+		setMenu(new TownScreen(town, current, hero));
 	}
 
 	function launchCombat(attackerHero:Hero, stack:WanderingStack):Void {

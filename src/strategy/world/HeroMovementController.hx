@@ -19,6 +19,9 @@ class HeroMovementController {
 	// MapObject (currently only WanderingStack). Game.hx polls and launches
 	// combat, then clears the field.
 	public var pendingCombatStack:WanderingStack = null;
+	// Set when the hero halts adjacent to a Town tile they own (or just
+	// captured). Game.hx polls and opens the TownScreen.
+	public var pendingTownVisit:Town = null;
 	// Last interaction message (pickup / capture) for the HUD log.
 	public var lastInteractionLog:String = "";
 
@@ -54,6 +57,26 @@ class HeroMovementController {
 			var obj = destMap.objects[destTile.objectId];
 			if (Std.isOfType(obj, WanderingStack)) {
 				pendingCombatStack = cast obj;
+				hero.committedPath = null;
+				hero.pathStep = 0;
+				return;
+			}
+			if (Std.isOfType(obj, Town)) {
+				var town:Town = cast obj;
+				if (town.owner != owner.id && town.owner < 0) {
+					// Capture an unclaimed town.
+					town.owner = owner.id;
+					if (owner.ownedTowns.indexOf(town) == -1) owner.ownedTowns.push(town);
+					lastInteractionLog = 'Captured ${town.name} (${Faction.name(town.faction)})';
+				}
+				if (town.owner == owner.id) {
+					town.visitingHero = hero;
+					pendingTownVisit = town;
+					hero.committedPath = null;
+					hero.pathStep = 0;
+					return;
+				}
+				// Enemy town — Phase 14+ siege. For now, just halt.
 				hero.committedPath = null;
 				hero.pathStep = 0;
 				return;
