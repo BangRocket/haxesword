@@ -1,10 +1,11 @@
 package strategy.world;
 
-import engine.gfx.Screen;
-
 /**
  * Anything that occupies a tile and is not the terrain.
  * Heroes, towns, mines, resource piles, dwellings, artifacts, garrisons.
+ *
+ * MapObject is pure state: presentation lives in
+ * game.render.MapObjectRenderer.
  */
 class MapObject {
 	public var x:Int;
@@ -19,8 +20,6 @@ class MapObject {
 		this.owner = -1;
 		this.blocksMovement = true;
 	}
-
-	public function render(screen:Screen, camX:Int, camY:Int):Void {}
 }
 
 // StartCombat variant deferred until Phase 10 introduces CombatRequest.

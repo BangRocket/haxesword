@@ -8,6 +8,8 @@ import engine.gfx.SpriteRegistry;
 import engine.level.tile.Tile;
 import engine.screen.Menu;
 import strategy.world.Fog;
+import game.render.BattleRenderer;
+import game.render.MapObjectRenderer;
 import game.screen.LevelUpScreen;
 import game.screen.TitleMenu;
 import game.screen.TownScreen;
@@ -102,10 +104,10 @@ class Game extends Engine {
 		Tile.grass.spriteId       = spriteRegistry.get("TILE_GRASS");
 		Tile.terrainSheetIdx      = Tile.grass.spriteId.getSheetIndex();
 		TitleMenu.titleLogoBaseId = spriteRegistry.get("TITLE_LOGO_BASE");
-		Hero.bodyTL               = spriteRegistry.get("HERO_BODY_TL");
-		Hero.bodyTR               = spriteRegistry.get("HERO_BODY_TR");
-		Hero.bodyBL               = spriteRegistry.get("HERO_BODY_BL");
-		Hero.bodyBR               = spriteRegistry.get("HERO_BODY_BR");
+		MapObjectRenderer.heroBodyTL = spriteRegistry.get("HERO_BODY_TL");
+		MapObjectRenderer.heroBodyTR = spriteRegistry.get("HERO_BODY_TR");
+		MapObjectRenderer.heroBodyBL = spriteRegistry.get("HERO_BODY_BL");
+		MapObjectRenderer.heroBodyBR = spriteRegistry.get("HERO_BODY_BR");
 
 		Creatures.init();
 
@@ -512,7 +514,7 @@ class Game extends Engine {
 
 		if (battle != null) {
 			screen.clear(0xFF101418);
-			battle.render(screen);
+			BattleRenderer.render(battle, screen);
 		} else if (menu != null) {
 			menu.render(screen);
 		} else if (gameWinner != null) {
@@ -524,7 +526,7 @@ class Game extends Engine {
 			renderPathPreview();
 			renderMapObjects();
 			renderFog();
-			if (hero != null && activeMapIndex == hero.mapIdx) hero.render(screen, camX, camY);
+			if (hero != null && activeMapIndex == hero.mapIdx) MapObjectRenderer.render(hero, screen, camX, camY);
 			renderDebugBanner();
 			renderHeroHud();
 			renderHoverTooltip();
@@ -635,7 +637,7 @@ class Game extends Engine {
 			if (o == null) continue;
 			if (o == hero) continue;
 			if (fogEnabled && fog != null && fog.get(o.x, o.y) == Fog.UNSEEN) continue;
-			o.render(screen, camX, camY);
+			MapObjectRenderer.render(o, screen, camX, camY);
 		}
 	}
 

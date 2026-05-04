@@ -1,25 +1,13 @@
 package strategy.world;
 
-import engine.gfx.Color;
-import engine.gfx.Screen;
-import engine.gfx.SpriteId;
 import strategy.army.Army;
 import strategy.world.Pathfinder.PathStep;
 
 /**
  * A hero entity walking the adventure map. Stats + animation state live
- * here; pathfinding (Phase 8) and per-step interaction wiring (Phase 11+)
- * arrive in later phases. For now, the hero supports cosmetic
- * interpolation between adjacent tiles and a simple greedy move toward
- * a click target.
+ * here; the on-map render is handled by game.render.MapObjectRenderer.
  */
 class Hero extends MapObject {
-	// 16x16 hero composed from a 2x2 grid of 8x8 atlas sprites.
-	public static var bodyTL:SpriteId = SpriteId.NONE;
-	public static var bodyTR:SpriteId = SpriteId.NONE;
-	public static var bodyBL:SpriteId = SpriteId.NONE;
-	public static var bodyBR:SpriteId = SpriteId.NONE;
-
 	public var name:String;
 	public var faction:Int;
 	public var level:Int = 1;
@@ -45,7 +33,8 @@ class Hero extends MapObject {
 	public var artifacts:Array<Int> = [];
 	public var spells:Array<Int> = [];
 
-	// Animation state.
+	// Animation state. Cosmetic interpolation is driven by
+	// HeroMovementController; rendering reads pixelX()/pixelY().
 	public var animFromX:Int;
 	public var animFromY:Int;
 	public var animProgress:Float = 1.0; // 1.0 = settled at (x, y)
@@ -71,16 +60,4 @@ class Hero extends MapObject {
 	/** Cosmetic pixel position; lerped between animFromX/Y and current x/y. */
 	public inline function pixelX():Float return (animFromX + (x - animFromX) * animProgress) * 16 + 4;
 	public inline function pixelY():Float return (animFromY + (y - animFromY) * animProgress) * 16 + 4;
-
-	override public function render(screen:Screen, camX:Int, camY:Int):Void {
-		var color = Color.get(-1, 100, 220, 532);
-		// pixelX/Y currently bias by +4 (centering an 8x8 sprite in a 16px tile).
-		// For a 16x16 hero we want the top-left corner of the tile, so back that out.
-		var px = Std.int(pixelX()) - camX - 4;
-		var py = Std.int(pixelY()) - camY - 4;
-		screen.renderSpriteColored(px,     py,     bodyTL, color, 0);
-		screen.renderSpriteColored(px + 8, py,     bodyTR, color, 0);
-		screen.renderSpriteColored(px,     py + 8, bodyBL, color, 0);
-		screen.renderSpriteColored(px + 8, py + 8, bodyBR, color, 0);
-	}
 }
