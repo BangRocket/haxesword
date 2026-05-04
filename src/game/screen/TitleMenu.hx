@@ -4,9 +4,12 @@ package game.screen;
 import engine.gfx.Color;
 import engine.gfx.Font;
 import engine.gfx.Screen;
+import engine.gfx.SpriteId;
 import engine.sound.Sound;
 
 class TitleMenu extends GameMenu {
+	public static var titleLogoBaseId:SpriteId = SpriteId.NONE;
+
 	var selected = 0;
 
 	static var options = ["Start game", "How to play", "About"];
@@ -42,9 +45,11 @@ class TitleMenu extends GameMenu {
 		var titleColor = Color.get(0, 10, 131, 551);
 		var xo = Std.int((screen.w - w * 8) / 2);
 		var yo = 24;
+		var sheet = titleLogoBaseId.getSheetIndex();
+		var baseIdx = titleLogoBaseId.getSpriteIndex();
 		for (y in 0...h) {
 			for (x in 0...w) {
-				screen.render(xo + x * 8, yo + y * 8, x + (y + 6) * 32, titleColor, 0);
+				screen.renderSpriteColored(xo + x * 8, yo + y * 8, SpriteId.packAddress(sheet, baseIdx + x + y * 32), titleColor, 0);
 			}
 		}
 

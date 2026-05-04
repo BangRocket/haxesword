@@ -18,6 +18,7 @@ import game.entity.Slime;
 import game.entity.Spark;
 import game.entity.Zombie;
 import game.item.PowerGloveItem;
+import game.screen.TitleMenu;
 import engine.screen.Menu;
 import game.entity.Player;
 import game.crafting.Crafting;
@@ -146,6 +147,8 @@ class Game extends Engine {
 		Slime.baseSpriteId     = spriteRegistry.defineSprite("MOB_SLIME",     "legacy_monster", 0,  0);
 		Zombie.baseSpriteId    = spriteRegistry.defineSprite("MOB_ZOMBIE",    "legacy_player",  0,  0);
 		AirWizard.baseSpriteId = spriteRegistry.defineSprite("MOB_AIRWIZARD", "legacy_player",  10, 0);
+		Tile.grass.spriteId    = spriteRegistry.defineSprite("TILE_GRASS",   "legacy_terrain", 0, 0);
+		TitleMenu.titleLogoBaseId = spriteRegistry.defineSprite("TITLE_LOGO_BASE", "legacy_ui", 0, 0);
 
 		resetGame();
 		setMenu(new TitleMenu());
@@ -238,7 +241,7 @@ class Game extends Engine {
 			var cols = Std.int((screen.w + 15) / 8) + 1;
 			for (y in 0...rows) {
 				for (x in 0...cols) {
-					screen.render(x * 8 - ((Std.int(xScroll / 4)) & 7), y * 8 - ((Std.int(yScroll / 4)) & 7), 0, col, 0);
+					screen.renderSpriteColored(x * 8 - ((Std.int(xScroll / 4)) & 7), y * 8 - ((Std.int(yScroll / 4)) & 7), Tile.grass.spriteId, col, 0);
 				}
 			}
 		}

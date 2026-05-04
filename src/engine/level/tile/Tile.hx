@@ -4,6 +4,7 @@ import engine.entity.Entity;
 import engine.entity.Mob;
 import game.entity.Player;
 import engine.gfx.Screen;
+import engine.gfx.SpriteId;
 import engine.item.Item;
 import engine.level.Level;
 import engine.utils.Random;
@@ -86,6 +87,7 @@ class Tile {
 	}
 
 	public var id:Int;
+	public var spriteId:SpriteId = SpriteId.NONE;
 
 	public var connectsToGrass:Bool = false;
 	public var connectsToSand:Bool = false;
