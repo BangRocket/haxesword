@@ -8,6 +8,7 @@ import engine.gfx.SpriteRegistry;
 import engine.level.tile.Tile;
 import engine.screen.Menu;
 import strategy.world.Fog;
+import game.screen.LevelUpScreen;
 import game.screen.TitleMenu;
 import game.screen.TownScreen;
 import hxd.Key as HxdKey;
@@ -65,6 +66,7 @@ class Game extends Engine {
 	var activeCombatMapIdx:Int = -1;
 	var lastCombatLog:String = "";
 	var gameWinner:Player = null;
+	var pendingLevelUps:Array<Hero> = [];
 
 	var debugOverlay:Bool = false;
 	var fogEnabled:Bool = true;
@@ -365,7 +367,7 @@ class Game extends Engine {
 	function launchCombat(attackerHero:Hero, stack:WanderingStack):Void {
 		var map = world.maps[attackerHero.mapIdx];
 		var terrain = map.mapTile(stack.x, stack.y).terrain;
-		var req = new CombatRequest(attackerHero.army, stack.army, terrain);
+		var req = new CombatRequest(attackerHero.army, stack.army, terrain, attackerHero, null);
 		battle = new BattleScene(req);
 		var attackerOwner = playerById(attackerHero.owner);
 		battle.isAttackerAI = attackerOwner != null && !attackerOwner.isHuman;
@@ -378,13 +380,29 @@ class Game extends Engine {
 		while (h.experience >= h.level * 1000) {
 			h.experience -= h.level * 1000;
 			h.level++;
-			switch (h.level % 4) {
-				case 0: h.attack++;
-				case 1: h.defense++;
-				case 2: h.spellPower++;
-				case 3: h.knowledge++;
+			// Human heroes pick via dialog; AI auto-cycles to keep things moving.
+			var owner = playerById(h.owner);
+			if (owner != null && owner.isHuman) {
+				pendingLevelUps.push(h);
+			} else {
+				switch (h.level % 4) {
+					case 0: h.attack++;
+					case 1: h.defense++;
+					case 2: h.spellPower++;
+					case 3: h.knowledge++;
+				}
 			}
 		}
+	}
+
+	public function onLevelUpResolved():Void {
+		showNextLevelUp();
+	}
+
+	function showNextLevelUp():Void {
+		if (pendingLevelUps.length == 0) return;
+		var h = pendingLevelUps.shift();
+		setMenu(new LevelUpScreen(h));
 	}
 
 	function checkWinCondition():Void {
@@ -463,12 +481,16 @@ class Game extends Engine {
 			// Auto-dismiss when no human is in the loop, otherwise wait for Enter.
 			var autoDismiss = battle.isAttackerAI;
 			if (autoDismiss || input.endTurn.clicked) {
+				// Sync mana spent during combat back to the heroes.
+				if (battle.attackerHero != null) battle.attackerHero.mana = battle.attackerMana;
+				if (battle.defenderHero != null) battle.defenderHero.mana = battle.defenderMana;
 				var result = battle.buildResult();
 				battle = null;
 				if (BOOT_INTO_COMBAT_TEST) {
 					setMenu(new TitleMenu());
 				} else {
 					applyCombatResult(result);
+					showNextLevelUp();
 				}
 			}
 			return;
@@ -480,6 +502,7 @@ class Game extends Engine {
 		}
 		if (HxdKey.isPressed(HxdKey.W)) battle.commitWait();
 		if (HxdKey.isPressed(HxdKey.X) || HxdKey.isPressed(HxdKey.SPACE)) battle.commitDefend();
+		if (HxdKey.isPressed(HxdKey.M)) battle.toggleSpellMode();
 
 		battle.tick();
 	}
@@ -549,19 +572,27 @@ class Game extends Engine {
 
 	function updateCamera():Void {
 		var m = world.maps[activeMapIndex];
-		if (activeMapIndex == hero.mapIdx) {
-			var targetX = Std.int(hero.pixelX()) - Std.int(screen.w / 2);
-			var targetY = Std.int(hero.pixelY()) - Std.int(screen.h / 2);
+		var targetX:Int;
+		var targetY:Int;
+		if (hero != null && activeMapIndex == hero.mapIdx) {
+			targetX = Std.int(hero.pixelX()) - Std.int(screen.w / 2);
+			targetY = Std.int(hero.pixelY()) - Std.int(screen.h / 2);
 			var maxX = m.w * 16 - screen.w;
 			var maxY = m.h * 16 - screen.h;
 			if (maxX < 0) maxX = 0;
 			if (maxY < 0) maxY = 0;
-			camX = targetX < 0 ? 0 : (targetX > maxX ? maxX : targetX);
-			camY = targetY < 0 ? 0 : (targetY > maxY ? maxY : targetY);
+			if (targetX < 0) targetX = 0; else if (targetX > maxX) targetX = maxX;
+			if (targetY < 0) targetY = 0; else if (targetY > maxY) targetY = maxY;
 		} else {
-			camX = 0;
-			camY = 0;
+			targetX = 0;
+			targetY = 0;
 		}
+		// Lerp toward the target so map switches glide; snap when close.
+		var dx = targetX - camX;
+		var dy = targetY - camY;
+		if (dx * dx + dy * dy < 4) { camX = targetX; camY = targetY; return; }
+		camX += Std.int(dx * 0.25);
+		camY += Std.int(dy * 0.25);
 	}
 
 	function renderDebugBanner():Void {

@@ -6,6 +6,7 @@ import engine.gfx.Screen;
 import engine.level.tile.Tile;
 import strategy.army.Army;
 import strategy.army.CreatureStack;
+import strategy.world.Hero;
 
 class BattleScene {
 	public static inline var ORIGIN_X = 8;
@@ -22,6 +23,16 @@ class BattleScene {
 	// and the engine auto-dismisses the result screen.
 	public var isAttackerAI:Bool = false;
 	public var isDefenderAI:Bool = true;
+	// Phase 17 spell vertical slice — track each side's hero, mana,
+	// and whether they've cast this round.
+	public var attackerHero:Hero;
+	public var defenderHero:Hero;
+	public var attackerMana:Int = 0;
+	public var defenderMana:Int = 0;
+	public var attackerCastThisRound:Bool = false;
+	public var defenderCastThisRound:Bool = false;
+	public var spellMode:Bool = false;
+	public var lastRoundSeen:Int = 1;
 	public var hoverCell:Cell = {x: -1, y: -1};
 	public var animTimer:Int = 0;
 	public var aiDelay:Int = 0;
@@ -34,6 +45,11 @@ class BattleScene {
 		deploy(req);
 		initiative = new Initiative(units);
 		phase = Deploying;
+		attackerHero = req.attackerHero;
+		defenderHero = req.defenderHero;
+		attackerMana = attackerHero != null ? attackerHero.mana : 0;
+		defenderMana = defenderHero != null ? defenderHero.mana : 0;
+		Spells.init();
 		beginNextActorTurn();
 	}
 
@@ -96,6 +112,13 @@ class BattleScene {
 		while (!initiative.isEmpty() && !initiative.current().isAlive()) initiative.advance();
 		if (initiative.isEmpty()) initiative.startRound(units);
 		while (!initiative.isEmpty() && !initiative.current().isAlive()) initiative.advance();
+		// Reset per-round flags when initiative ticks over to a new round.
+		if (initiative.roundNumber != lastRoundSeen) {
+			attackerCastThisRound = false;
+			defenderCastThisRound = false;
+			lastRoundSeen = initiative.roundNumber;
+		}
+		spellMode = false;
 
 		var w = checkWinner();
 		if (w != null) { phase = Resolved(w); return; }
@@ -205,6 +228,13 @@ class BattleScene {
 				if (!grid.inBounds(cellX, cellY)) return;
 				var idx = grid.cellIndex(cellX, cellY);
 				var t = grid.unitAt(cellX, cellY);
+
+				// Spell mode short-circuits movement: click an enemy to cast.
+				if (spellMode && t != null && t.side != unit.side && t.isAlive()) {
+					castMagicArrow(unit.side, t);
+					return;
+				}
+
 				if (t != null && t.side != unit.side && t.isAlive()) {
 					if (unit.creature.isShooter && unit.shotsLeft > 0 && activeOverlay.attackableFromHere[idx]) {
 						startResolving(Shoot(unit, t));
@@ -244,6 +274,45 @@ class BattleScene {
 				startResolving(Defend(unit));
 			default:
 		}
+	}
+
+	/** Toggle spell-mode for the active human side. Next click selects target. */
+	public function toggleSpellMode():Void {
+		switch (phase) {
+			case AwaitingAction(unit) if (!isAI(unit)):
+				if (!canCast(unit.side)) return;
+				spellMode = !spellMode;
+			default:
+				spellMode = false;
+		}
+	}
+
+	public function canCast(side:Side):Bool {
+		var hero = side == Attacker ? attackerHero : defenderHero;
+		var mana = side == Attacker ? attackerMana : defenderMana;
+		var alreadyCast = side == Attacker ? attackerCastThisRound : defenderCastThisRound;
+		return hero != null && !alreadyCast && mana >= Spells.MAGIC_ARROW.manaCost;
+	}
+
+	function castMagicArrow(side:Side, target:BattleUnit):Void {
+		var hero = side == Attacker ? attackerHero : defenderHero;
+		if (hero == null) return;
+		var damage = hero.spellPower * Spells.MAGIC_ARROW.basePower;
+		var r = DamageModel.killCalc(damage, target);
+		target.count -= r.killed;
+		if (target.count < 0) target.count = 0;
+		target.topHp = r.defenderTopHpAfter;
+		if (!target.isAlive()) grid.removeUnit(target);
+
+		if (side == Attacker) {
+			attackerMana -= Spells.MAGIC_ARROW.manaCost;
+			attackerCastThisRound = true;
+		} else {
+			defenderMana -= Spells.MAGIC_ARROW.manaCost;
+			defenderCastThisRound = true;
+		}
+		spellMode = false;
+		lastResolutionLog = '${hero.name} casts Magic Arrow on ${target.creature.name} for ${damage} (${r.killed} slain)';
 	}
 
 	public function previewAction(cellX:Int, cellY:Int):Null<DamageForecast> {
@@ -352,7 +421,26 @@ class BattleScene {
 				}
 			default:
 		}
-		Font.draw('[click] act   [W]ait  [D]efend   [Enter] dismiss', screen, 0, screen.h - 8, dim);
+		// Spell HUD: only show when the active actor's hero can still cast.
+		switch (phase) {
+			case AwaitingAction(unit) if (!isAI(unit)):
+				var hero = unit.side == Attacker ? attackerHero : defenderHero;
+				var mana = unit.side == Attacker ? attackerMana : defenderMana;
+				var alreadyCast = unit.side == Attacker ? attackerCastThisRound : defenderCastThisRound;
+				if (hero != null) {
+					var label = spellMode
+						? '[SPELL MODE] click an enemy   M cancel'
+						: alreadyCast
+							? 'Mana ${mana}   (already cast this round)'
+							: 'Mana ${mana}/${hero.knowledge * 10}   [M] Magic Arrow (${Spells.MAGIC_ARROW.manaCost} mana, ${hero.spellPower * Spells.MAGIC_ARROW.basePower} dmg)';
+					var spellCol = spellMode
+						? Color.get(0, 525, 525, 525)
+						: alreadyCast || mana < Spells.MAGIC_ARROW.manaCost ? dim : col;
+					Font.draw(label, screen, 0, 16, spellCol);
+				}
+			default:
+		}
+		Font.draw('[click] act   [W]ait  [D]efend   [M] cast   [Enter] dismiss', screen, 0, screen.h - 8, dim);
 	}
 
 	public inline function pixelToCell(px:Int, py:Int):Cell {
