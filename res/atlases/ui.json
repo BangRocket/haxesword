@@ -8,37 +8,11 @@
       ]
     }
   ],
-  "palettes": {
-    "PAL_HEART_FULL":             [0, 200, 500, 533],
-    "PAL_HEART_EMPTY":            [0, 100,   0,   0],
-    "PAL_HUD_BG_BLACK":           [0,   0,   0,   0],
-    "PAL_STAMINA_FULL":           [0, 220, 550, 553],
-    "PAL_STAMINA_LOW":            [0, 110,   0,   0],
-    "PAL_STAMINA_FLASH_HI":       [0, 555,   0,   0],
-    "PAL_HOTBAR_SLOT_SELECTED":   [0, 555, 555, 555],
-    "PAL_HOTBAR_SLOT_UNSELECTED": [0, 111, 111, 111]
-  },
   "sprites": {
-    "HEART_FULL":              { "sheet": "ui_8", "col": 0, "row": 6, "color": "PAL_HEART_FULL" },
-    "HEART_EMPTY":             { "sheet": "ui_8", "col": 0, "row": 6, "color": "PAL_HEART_EMPTY" },
-    "HUD_BG_BLACK":            { "sheet": "ui_8", "col": 0, "row": 6, "color": "PAL_HUD_BG_BLACK" },
-    "HOTBAR_SLOT_SELECTED":    { "sheet": "ui_8", "col": 22, "row": 25, "color": "PAL_HOTBAR_SLOT_SELECTED" },
-    "HOTBAR_SLOT_UNSELECTED":  { "sheet": "ui_8", "col": 22, "row": 25, "color": "PAL_HOTBAR_SLOT_UNSELECTED" },
-    "STAMINA_FULL":            { "sheet": "ui_8", "col": 1, "row": 6, "color": "PAL_STAMINA_FULL" },
-    "STAMINA_LOW":             { "sheet": "ui_8", "col": 1, "row": 6, "color": "PAL_STAMINA_LOW" },
-    "STAMINA_FLASH_HI":        { "sheet": "ui_8", "col": 1, "row": 6, "color": "PAL_STAMINA_FLASH_HI" },
-
-    "PARTICLE_SMASH":          { "sheet": "ui_8", "col": 5, "row": 6 },
-    "PARTICLE_SPARK":          { "sheet": "ui_8", "col": 8, "row": 7 },
-
     "FRAME_CORNER":            { "sheet": "ui_8", "col": 0, "row": 7 },
     "FRAME_EDGE_H":            { "sheet": "ui_8", "col": 1, "row": 7 },
     "FRAME_EDGE_V":            { "sheet": "ui_8", "col": 2, "row": 7 },
 
-    "TITLE_LOGO_BASE":         { "sheet": "ui_8", "col": 0, "row": 0 },
-
-    "PLAYER_WATER_BUBBLE":     { "sheet": "ui_8", "col": 5, "row": 7 },
-    "PLAYER_SPLASH_VERT":      { "sheet": "ui_8", "col": 6, "row": 7 },
-    "PLAYER_SPLASH_HORIZ":     { "sheet": "ui_8", "col": 7, "row": 7 }
+    "TITLE_LOGO_BASE":         { "sheet": "ui_8", "col": 0, "row": 0 }
   }
 }

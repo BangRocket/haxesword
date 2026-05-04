@@ -8,12 +8,7 @@
       ]
     }
   ],
-  "palettes": {
-    "PAL_ACTIVE_ITEM_CORNER": [0, 0, 0, 0]
-  },
   "sprites": {
-    "ACTIVE_ITEM_CORNER": { "sheet": "font_8", "col": 0, "row": 2, "color": "PAL_ACTIVE_ITEM_CORNER" },
-
     "FONT_ROW_0": {
       "sheet": "font_8",
       "frames": [
