@@ -28,8 +28,8 @@ class GpuRenderer {
 
 	// Atlas-path cache: id -> flip -> tile
 	var spriteCacheMap:haxe.ds.IntMap<haxe.ds.IntMap<H2dTile>>;
-	// Colored-atlas cache: id -> colors -> flip -> tile
-	var coloredSpriteCacheMap:haxe.ds.IntMap<haxe.ds.IntMap<haxe.ds.IntMap<H2dTile>>>;
+	// Colored-atlas cache: id -> colors -> flip -> tint -> tile
+	var coloredSpriteCacheMap:haxe.ds.IntMap<haxe.ds.IntMap<haxe.ds.IntMap<haxe.ds.IntMap<H2dTile>>>>;
 
 	// Sheet dispatch table (mirrors Screen's)
 	var rowSheet:Vector<SpriteSheet>;
@@ -64,7 +64,7 @@ class GpuRenderer {
 
 		cacheMap = new haxe.ds.IntMap<H2dTile>();
 		spriteCacheMap = new haxe.ds.IntMap<haxe.ds.IntMap<H2dTile>>();
-		coloredSpriteCacheMap = new haxe.ds.IntMap<haxe.ds.IntMap<haxe.ds.IntMap<H2dTile>>>();
+		coloredSpriteCacheMap = new haxe.ds.IntMap<haxe.ds.IntMap<haxe.ds.IntMap<haxe.ds.IntMap<H2dTile>>>>();
 
 		tileGroup = new TileGroup(atlasTile, scene);
 		tileGroup.smooth = false;
@@ -97,7 +97,7 @@ class GpuRenderer {
 		// Invalidate cache since sheets changed
 		cacheMap = new haxe.ds.IntMap<H2dTile>();
 		spriteCacheMap = new haxe.ds.IntMap<haxe.ds.IntMap<H2dTile>>();
-		coloredSpriteCacheMap = new haxe.ds.IntMap<haxe.ds.IntMap<haxe.ds.IntMap<H2dTile>>>();
+		coloredSpriteCacheMap = new haxe.ds.IntMap<haxe.ds.IntMap<haxe.ds.IntMap<haxe.ds.IntMap<H2dTile>>>>();
 		nextSlot = 0;
 	}
 
@@ -264,28 +264,33 @@ class GpuRenderer {
 		return atlasTile.sub(ax, ay, sw, sh);
 	}
 
-	public function addColoredSprite(xp:Int, yp:Int, registry:SpriteRegistry, id:SpriteId, colors:Int, flip:Int) {
+	public function addColoredSprite(xp:Int, yp:Int, registry:SpriteRegistry, id:SpriteId, colors:Int, flip:Int, tint:Int) {
 		if (id.isNone()) return;
 		var idInt:Int = id;
 		var byColors = coloredSpriteCacheMap.get(idInt);
 		if (byColors == null) {
-			byColors = new haxe.ds.IntMap<haxe.ds.IntMap<H2dTile>>();
+			byColors = new haxe.ds.IntMap<haxe.ds.IntMap<haxe.ds.IntMap<H2dTile>>>();
 			coloredSpriteCacheMap.set(idInt, byColors);
 		}
 		var byFlip = byColors.get(colors);
 		if (byFlip == null) {
-			byFlip = new haxe.ds.IntMap<H2dTile>();
+			byFlip = new haxe.ds.IntMap<haxe.ds.IntMap<H2dTile>>();
 			byColors.set(colors, byFlip);
 		}
-		var tile = byFlip.get(flip);
+		var byTint = byFlip.get(flip);
+		if (byTint == null) {
+			byTint = new haxe.ds.IntMap<H2dTile>();
+			byFlip.set(flip, byTint);
+		}
+		var tile = byTint.get(tint);
 		if (tile == null) {
-			tile = renderCacheColoredSprite(registry, id, colors, flip);
-			byFlip.set(flip, tile);
+			tile = renderCacheColoredSprite(registry, id, colors, flip, tint);
+			byTint.set(tint, tile);
 		}
 		tileGroup.add(xp, yp, tile);
 	}
 
-	function renderCacheColoredSprite(registry:SpriteRegistry, id:SpriteId, colors:Int, flip:Int):H2dTile {
+	function renderCacheColoredSprite(registry:SpriteRegistry, id:SpriteId, colors:Int, flip:Int, tint:Int):H2dTile {
 		var info = registry.lookup(id);
 		var atlasSheet = info.sheet;
 		var src = atlasSheet.atlas.sheet;
@@ -322,6 +327,16 @@ class GpuRenderer {
 						atlasPixels.setPixel(ax + px, ay + py, Screen.palette[palIdx]);
 					}
 					continue;
+				}
+
+				if (tint != 0) {
+					var sr = (rgba >> 16) & 255;
+					var sg = (rgba >> 8) & 255;
+					var sb = rgba & 255;
+					var tr = (tint >> 16) & 255;
+					var tg = (tint >> 8) & 255;
+					var tb = tint & 255;
+					rgba = (alpha << 24) | (Std.int((sr * tr) / 255) << 16) | (Std.int((sg * tg) / 255) << 8) | Std.int((sb * tb) / 255);
 				}
 
 				atlasPixels.setPixel(ax + px, ay + py, rgba);

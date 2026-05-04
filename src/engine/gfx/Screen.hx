@@ -54,6 +54,8 @@ class Screen {
 	// Per-tile-row dispatch table
 	var rowSheet:Vector<SpriteSheet>;
 	var rowOffsetY:Vector<Int>;
+	var rowSheetIdx:Vector<Int>;
+	var sheetIdxByEngineSheet:haxe.ds.ObjectMap<SpriteSheet, Int>;
 
 	public function new(w:Int, h:Int, sheet:SpriteSheet, ?colorSheet:SpriteSheet) {
 		this.sheet = sheet;
@@ -69,6 +71,9 @@ class Screen {
 		}
 		rowSheet = new Vector<SpriteSheet>(MAX_TILE_ROW);
 		rowOffsetY = new Vector<Int>(MAX_TILE_ROW);
+		rowSheetIdx = new Vector<Int>(MAX_TILE_ROW);
+		sheetIdxByEngineSheet = new haxe.ds.ObjectMap<SpriteSheet, Int>();
+		for (i in 0...MAX_TILE_ROW) rowSheetIdx[i] = -1;
 		rebuildSheetTable();
 	}
 
@@ -79,6 +84,17 @@ class Screen {
 		this.playerSheet = playerSheet;
 		this.monsterSheet = monsterSheet;
 		rebuildSheetTable();
+	}
+
+	public function setLegacySheetMap(map:haxe.ds.ObjectMap<SpriteSheet, Int>):Void {
+		sheetIdxByEngineSheet = map;
+		for (row in 0...MAX_TILE_ROW) {
+			var s = rowSheet[row];
+			if (s != null) {
+				var idx = sheetIdxByEngineSheet.get(s);
+				rowSheetIdx[row] = (idx != null) ? idx : -1;
+			}
+		}
 	}
 
 	function rebuildSheetTable():Void {
@@ -121,14 +137,34 @@ class Screen {
 	}
 
 	public function render(xp:Int, yp:Int, tile:Int, colors:Int, bits:Int, ?sourceSheet:SpriteSheet, ?tint:Int = 0) {
+		var row = tile >> 5;
+		if (row < 0 || row >= MAX_TILE_ROW) return;
+		var col = tile & 31;
+
+		if (spriteRegistry != null) {
+			var sheetIdx:Int;
+			var srcRow:Int;
+			if (sourceSheet != null) {
+				var idx = sheetIdxByEngineSheet.get(sourceSheet);
+				if (idx == null) return;
+				sheetIdx = idx;
+				srcRow = row;
+			} else {
+				sheetIdx = rowSheetIdx[row];
+				if (sheetIdx < 0) return;
+				srcRow = row - rowOffsetY[row];
+			}
+			var id = SpriteId.packAddress(sheetIdx, col + srcRow * 32);
+			renderSpriteColored(xp, yp, id, colors, bits, tint);
+			return;
+		}
+
 		var s:SpriteSheet;
 		var offY:Int;
 		if (sourceSheet != null) {
 			s = sourceSheet;
 			offY = 0;
 		} else {
-			var row = tile >> 5;
-			if (row < 0 || row >= MAX_TILE_ROW) return;
 			s = rowSheet[row];
 			offY = rowOffsetY[row];
 		}
@@ -143,8 +179,8 @@ class Screen {
 		var mirrorX = (bits & BIT_MIRROR_X) > 0;
 		var mirrorY = (bits & BIT_MIRROR_Y) > 0;
 
-		var xTile = tile & (TILE_STRIDE - 1);
-		var yTile = (tile >> 5) - offY;
+		var xTile = col;
+		var yTile = row - offY;
 		var maxTileX = s.width >> 3;
 		var maxTileY = s.height >> 3;
 		if (xTile < 0 || yTile < 0 || xTile >= maxTileX || yTile >= maxTileY) return;
@@ -275,14 +311,14 @@ class Screen {
 		}
 	}
 
-	public function renderSpriteColored(xp:Int, yp:Int, id:SpriteId, colors:Int, flip:Int = 0):Void {
+	public function renderSpriteColored(xp:Int, yp:Int, id:SpriteId, colors:Int, flip:Int = 0, tint:Int = 0):Void {
 		if (id.isNone() || spriteRegistry == null) return;
 
 		xp -= xOffset;
 		yp -= yOffset;
 
 		if (gpu != null) {
-			gpu.addColoredSprite(xp, yp, spriteRegistry, id, colors, flip);
+			gpu.addColoredSprite(xp, yp, spriteRegistry, id, colors, flip, tint);
 			return;
 		}
 
@@ -316,6 +352,16 @@ class Screen {
 						pixels[dx + dy * w] = Screen.palette[palIdx];
 					}
 					continue;
+				}
+
+				if (tint != 0) {
+					var sr = (rgba >> 16) & 255;
+					var sg = (rgba >> 8) & 255;
+					var sb = rgba & 255;
+					var tr = (tint >> 16) & 255;
+					var tg = (tint >> 8) & 255;
+					var tb = tint & 255;
+					rgba = (alpha << 24) | (Std.int((sr * tr) / 255) << 16) | (Std.int((sg * tg) / 255) << 8) | Std.int((sb * tb) / 255);
 				}
 
 				pixels[dx + dy * w] = rgba;

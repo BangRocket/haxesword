@@ -63,12 +63,14 @@ class Game extends Engine {
 		var uiSprites = hxd.Res.load("sprites/sprites_ui.png").toImage().getPixels();
 		var playerSprites = hxd.Res.load("sprites/sprites_player.png").toImage().getPixels();
 		var monsterSprites = hxd.Res.load("sprites/sprites_monsters.png").toImage().getPixels();
+		var iconSheet = new SpriteSheet(icons);
+		var spritesSheet = new SpriteSheet(sprites);
 		var terrainSheet = new SpriteSheet(terrainSprites);
 		var itemSheet = new SpriteSheet(itemSprites);
 		var uiSheet = new SpriteSheet(uiSprites);
 		var playerSheet = new SpriteSheet(playerSprites);
 		var monsterSheet = new SpriteSheet(monsterSprites);
-		initScreen(320, 240, new SpriteSheet(icons), new SpriteSheet(sprites));
+		initScreen(320, 240, iconSheet, spritesSheet);
 		screen.setCategorySheets(terrainSheet, itemSheet, uiSheet, playerSheet, monsterSheet);
 		gpuRenderer.setCategorySheets(terrainSheet, itemSheet, uiSheet, playerSheet, monsterSheet);
 
@@ -85,6 +87,24 @@ class Game extends Engine {
 		AtlasLoader.loadManifest("atlases/icons.json", spriteRegistry);
 		Font.init(spriteRegistry);
 		screen.spriteRegistry = spriteRegistry;
+
+		var defaultIdx = spriteRegistry.registerEngineSheet("legacy_default", iconSheet);
+		var spritesIdx = spriteRegistry.registerEngineSheet("legacy_sprites", spritesSheet);
+		var terrainIdx = spriteRegistry.registerEngineSheet("legacy_terrain", terrainSheet);
+		var itemsIdx = spriteRegistry.registerEngineSheet("legacy_items", itemSheet);
+		var uiIdx = spriteRegistry.registerEngineSheet("legacy_ui", uiSheet);
+		var playerIdx = spriteRegistry.registerEngineSheet("legacy_player", playerSheet);
+		var monsterIdx = spriteRegistry.registerEngineSheet("legacy_monster", monsterSheet);
+
+		var sheetMap = new haxe.ds.ObjectMap<engine.gfx.SpriteSheet, Int>();
+		sheetMap.set(iconSheet, defaultIdx);
+		sheetMap.set(spritesSheet, spritesIdx);
+		sheetMap.set(terrainSheet, terrainIdx);
+		sheetMap.set(itemSheet, itemsIdx);
+		sheetMap.set(uiSheet, uiIdx);
+		sheetMap.set(playerSheet, playerIdx);
+		sheetMap.set(monsterSheet, monsterIdx);
+		screen.setLegacySheetMap(sheetMap);
 		heartFullId = spriteRegistry.get("HEART_FULL");
 		heartEmptyId = spriteRegistry.get("HEART_EMPTY");
 		hudBgBlackId = spriteRegistry.get("HUD_BG_BLACK");

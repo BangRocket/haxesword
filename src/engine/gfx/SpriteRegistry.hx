@@ -38,6 +38,15 @@ class SpriteRegistry {
 		return palettes.define(name, colors);
 	}
 
+	public function registerEngineSheet(name:String, sheet:SpriteSheet, spriteW:Int = 8, spriteH:Int = 8):Int {
+		var atlas = new SpriteAtlas(name, sheet);
+		var cols = Std.int(sheet.width / spriteW);
+		var rows = Std.int(sheet.height / spriteH);
+		atlas.addSheet(new AtlasSheet(name, atlas, 0, 0, spriteW, spriteH, cols, rows));
+		registerAtlas(atlas);
+		return sheetIndexByName.get(name);
+	}
+
 	public function defineAnim(name:String, sheetName:String, frames:Array<{c:Int, r:Int}>):Array<SpriteId> {
 		var arr = [];
 		for (i in 0...frames.length) {
