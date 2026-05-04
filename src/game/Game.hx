@@ -81,7 +81,6 @@ class Game extends Engine {
 		Crafting.init();
 
 		spriteRegistry = new SpriteRegistry();
-		AtlasLoader.loadManifest("atlases/test.json", spriteRegistry);
 		AtlasLoader.loadManifest("atlases/ui.json", spriteRegistry);
 		AtlasLoader.loadManifest("atlases/icons.json", spriteRegistry);
 		Font.init(spriteRegistry);
@@ -113,9 +112,6 @@ class Game extends Engine {
 		hotbarSlotSelectedId = spriteRegistry.get("HOTBAR_SLOT_SELECTED");
 		hotbarSlotUnselectedId = spriteRegistry.get("HOTBAR_SLOT_UNSELECTED");
 		activeItemCornerId = spriteRegistry.get("ACTIVE_ITEM_CORNER");
-		var aId = spriteRegistry.get("TEST_TILE_A");
-		var look = spriteRegistry.lookup(aId);
-		trace('[atlas-smoke] sprites=${spriteRegistry.spriteCount()} anims=${spriteRegistry.animCount()} sheets=${spriteRegistry.sheets.length} palettes=${spriteRegistry.palettes.count()} TEST_TILE_A=sheet:${look.sheet.name} col:${look.col} row:${look.row} palette=${aId.isPalette()}');
 
 		resetGame();
 		setMenu(new TitleMenu());
