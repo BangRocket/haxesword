@@ -13,7 +13,11 @@ import strategy.world.Pathfinder.PathStep;
  * a click target.
  */
 class Hero extends MapObject {
-	public static var bodySpriteId:SpriteId = SpriteId.NONE;
+	// 16x16 hero composed from a 2x2 grid of 8x8 atlas sprites.
+	public static var bodyTL:SpriteId = SpriteId.NONE;
+	public static var bodyTR:SpriteId = SpriteId.NONE;
+	public static var bodyBL:SpriteId = SpriteId.NONE;
+	public static var bodyBR:SpriteId = SpriteId.NONE;
 
 	public var name:String;
 	public var faction:Int;
@@ -65,10 +69,13 @@ class Hero extends MapObject {
 
 	override public function render(screen:Screen, camX:Int, camY:Int):Void {
 		var color = Color.get(-1, 100, 220, 532);
-		screen.renderSpriteColored(
-			Std.int(pixelX()) - camX,
-			Std.int(pixelY()) - camY,
-			bodySpriteId, color, 0
-		);
+		// pixelX/Y currently bias by +4 (centering an 8x8 sprite in a 16px tile).
+		// For a 16x16 hero we want the top-left corner of the tile, so back that out.
+		var px = Std.int(pixelX()) - camX - 4;
+		var py = Std.int(pixelY()) - camY - 4;
+		screen.renderSpriteColored(px,     py,     bodyTL, color, 0);
+		screen.renderSpriteColored(px + 8, py,     bodyTR, color, 0);
+		screen.renderSpriteColored(px,     py + 8, bodyBL, color, 0);
+		screen.renderSpriteColored(px + 8, py + 8, bodyBR, color, 0);
 	}
 }

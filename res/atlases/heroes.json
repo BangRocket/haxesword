@@ -9,6 +9,9 @@
     }
   ],
   "sprites": {
-    "HERO_BODY": { "sheet": "heroes_8", "col": 0, "row": 0 }
+    "HERO_BODY_TL": { "sheet": "heroes_8", "col": 0, "row": 4 },
+    "HERO_BODY_TR": { "sheet": "heroes_8", "col": 1, "row": 4 },
+    "HERO_BODY_BL": { "sheet": "heroes_8", "col": 0, "row": 5 },
+    "HERO_BODY_BR": { "sheet": "heroes_8", "col": 1, "row": 5 }
   }
 }

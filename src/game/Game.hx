@@ -9,6 +9,10 @@ import engine.level.tile.Tile;
 import engine.screen.Menu;
 import game.screen.TitleMenu;
 import hxd.Window;
+import strategy.core.GameState;
+import strategy.core.Phase;
+import strategy.core.Player;
+import strategy.core.Resources;
 import strategy.world.AdventureMap;
 import strategy.world.Hero;
 import strategy.world.HeroMovementController;
@@ -25,7 +29,9 @@ class Game extends Engine {
 	public var menu:Menu;
 	public var spriteRegistry:SpriteRegistry;
 
-	public var world:World;
+	public var gameState:GameState;
+	public var world(get, never):World;
+	inline function get_world():World return gameState.world;
 	public var activeMapIndex:Int = 0;
 	public var hero:Hero;
 	public var heroMover:HeroMovementController;
@@ -63,7 +69,10 @@ class Game extends Engine {
 		Tile.grass.spriteId       = spriteRegistry.get("TILE_GRASS");
 		Tile.terrainSheetIdx      = Tile.grass.spriteId.getSheetIndex();
 		TitleMenu.titleLogoBaseId = spriteRegistry.get("TITLE_LOGO_BASE");
-		Hero.bodySpriteId         = spriteRegistry.get("HERO_BODY");
+		Hero.bodyTL               = spriteRegistry.get("HERO_BODY_TL");
+		Hero.bodyTR               = spriteRegistry.get("HERO_BODY_TR");
+		Hero.bodyBL               = spriteRegistry.get("HERO_BODY_BL");
+		Hero.bodyBR               = spriteRegistry.get("HERO_BODY_BR");
 
 		buildDemoWorld();
 
@@ -95,16 +104,23 @@ class Game extends Engine {
 		deep.dirtColor = 222;
 		deep.sandColor = 332;
 
-		world = new World([sky, surface, deep]);
-		world.addStair(new StairLink({map: 1, x: 20, y: 20}, {map: 2, x: 20, y: 20}));
-		world.addStair(new StairLink({map: 1, x: 5,  y: 5 }, {map: 0, x: 35, y: 35}));
+		var w = new World([sky, surface, deep]);
+		w.addStair(new StairLink({map: 1, x: 20, y: 20}, {map: 2, x: 20, y: 20}));
+		w.addStair(new StairLink({map: 1, x: 5,  y: 5 }, {map: 0, x: 35, y: 35}));
 
 		activeMapIndex = 1; // start on surface
 
 		hero = new Hero("Test Hero", 12, 10);
 		hero.mapIdx = 1;
 		surface.addObject(hero);
-		heroMover = new HeroMovementController(hero, world);
+
+		var human = new Player(0, "Human",  true,  new Resources({gold: 5000, wood: 10, ore: 10}));
+		var ai    = new Player(1, "AI",     false, new Resources({gold: 2000}));
+		human.heroes.push(hero);
+		hero.owner = human.id;
+
+		gameState = new GameState(w, [human, ai], human.id);
+		heroMover = new HeroMovementController(hero, w);
 	}
 
 	static function stampPatch(map:AdventureMap, terrain:TerrainType, renderTile:Tile, x:Int, y:Int, w:Int, h:Int, cost:Int, passable:Bool):Void {
@@ -150,14 +166,26 @@ class Game extends Engine {
 			debugOverlay = !debugOverlay;
 		}
 
-		if (input.leftClick.clicked) {
-			handleClick();
-		}
-		if (input.rightClick.clicked) {
-			hero.pendingPath = null;
-			hero.pendingTarget = null;
+		var phase = gameState.turnController.phase;
+		var humansTurn = switch (phase) {
+			case PlayerTurn(id): id == gameState.turnController.humanPlayerId;
+			case _: false;
+		};
+
+		if (humansTurn) {
+			if (input.leftClick.clicked) {
+				handleClick();
+			}
+			if (input.rightClick.clicked) {
+				hero.pendingPath = null;
+				hero.pendingTarget = null;
+			}
+			if (input.endTurn.clicked) {
+				gameState.turnController.endTurn();
+			}
 		}
 
+		gameState.turnController.tick();
 		heroMover.tick();
 		world.maps[activeMapIndex].tick();
 	}
@@ -239,7 +267,18 @@ class Game extends Engine {
 
 	function renderHeroHud():Void {
 		var col = Color.get(0, 555, 555, 555);
-		Font.draw('${hero.name}   MP ${hero.movementRemaining} / ${hero.maxMovement}', screen, 0, screen.h - 8, col);
+		var dim = Color.get(0, 333, 333, 333);
+		var cal = gameState.calendar();
+		var current = gameState.currentPlayer();
+		var phase = gameState.turnController.phase;
+		var phaseLabel = switch (phase) {
+			case PlayerTurn(id): id == gameState.turnController.humanPlayerId ? "[Enter] End Turn" : "AI thinking...";
+			case NewDay: "New day...";
+		};
+		Font.draw('Day ${cal.day} (W${cal.week()} M${cal.month()})   ${current.name}   ${phaseLabel}',
+			screen, 0, screen.h - 16, col);
+		Font.draw('${hero.name}   MP ${hero.movementRemaining} / ${hero.maxMovement}   Gold ${current.resources.gold}',
+			screen, 0, screen.h - 8, dim);
 	}
 
 	function renderPathPreview():Void {
