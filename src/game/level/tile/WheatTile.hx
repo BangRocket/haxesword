@@ -1,5 +1,6 @@
 package game.level.tile;
 
+import engine.gfx.SpriteId;
 import engine.level.tile.Tile;
 
 import engine.entity.Entity;
@@ -32,10 +33,10 @@ class WheatTile extends Tile {
 			icon = 3;
 		}
 
-		screen.render(x * 16 + 0, y * 16 + 0, 4 + 3 * 32 + icon, col, 0);
-		screen.render(x * 16 + 8, y * 16 + 0, 4 + 3 * 32 + icon, col, 0);
-		screen.render(x * 16 + 0, y * 16 + 8, 4 + 3 * 32 + icon, col, 1);
-		screen.render(x * 16 + 8, y * 16 + 8, 4 + 3 * 32 + icon, col, 1);
+		screen.renderSpriteColored(x * 16 + 0, y * 16 + 0, SpriteId.packAddress(Tile.terrainSheetIdx, 4 + 3 * 32 + icon), col, 0);
+		screen.renderSpriteColored(x * 16 + 8, y * 16 + 0, SpriteId.packAddress(Tile.terrainSheetIdx, 4 + 3 * 32 + icon), col, 0);
+		screen.renderSpriteColored(x * 16 + 0, y * 16 + 8, SpriteId.packAddress(Tile.terrainSheetIdx, 4 + 3 * 32 + icon), col, 1);
+		screen.renderSpriteColored(x * 16 + 8, y * 16 + 8, SpriteId.packAddress(Tile.terrainSheetIdx, 4 + 3 * 32 + icon), col, 1);
 	}
 
 	override public function tick(level:Level, xt:Int, yt:Int) {

@@ -1,5 +1,6 @@
 package game.level.tile;
 
+import engine.gfx.SpriteId;
 import engine.level.tile.Tile;
 
 import engine.entity.Mob;
@@ -24,7 +25,7 @@ class SaplingTile extends Tile {
 	override public function render(screen:Screen, level:Level, x:Int, y:Int) {
 		onType.render(screen, level, x, y);
 		var col = Color.get(10, 40, 50, -1);
-		screen.render(x * 16 + 4, y * 16 + 4, 11 + 3 * 32, col, 0);
+		screen.renderSpriteColored(x * 16 + 4, y * 16 + 4, SpriteId.packAddress(Tile.terrainSheetIdx, 11 + 3 * 32), col, 0);
 	}
 
 	override public function tick(level:Level, x:Int, y:Int) {

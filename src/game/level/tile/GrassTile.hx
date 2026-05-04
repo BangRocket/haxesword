@@ -1,5 +1,6 @@
 package game.level.tile;
 
+import engine.gfx.SpriteId;
 import engine.level.tile.Tile;
 
 import engine.entity.ItemEntity;
@@ -30,26 +31,26 @@ class GrassTile extends Tile {
 		var r = !level.getTile(x + 1, y).connectsToGrass;
 
 		if (!u && !l) {
-			screen.render(x * 16 + 0, y * 16 + 0, 0, col, 0);
+			screen.renderSpriteColored(x * 16 + 0, y * 16 + 0, SpriteId.packAddress(Tile.terrainSheetIdx, 0), col, 0);
 		} else {
-			screen.render(x * 16 + 0, y * 16 + 0, (l ? 11 : 12) + (u ? 0 : 1) * 32, transitionColor, 0);
+			screen.renderSpriteColored(x * 16 + 0, y * 16 + 0, SpriteId.packAddress(Tile.terrainSheetIdx, (l ? 11 : 12) + (u ? 0 : 1) * 32), transitionColor, 0);
 		}
 
 		if (!u && !r) {
-			screen.render(x * 16 + 8, y * 16 + 0, 1, col, 0);
+			screen.renderSpriteColored(x * 16 + 8, y * 16 + 0, SpriteId.packAddress(Tile.terrainSheetIdx, 1), col, 0);
 		} else {
-			screen.render(x * 16 + 8, y * 16 + 0, (r ? 13 : 12) + (u ? 0 : 1) * 32, transitionColor, 0);
+			screen.renderSpriteColored(x * 16 + 8, y * 16 + 0, SpriteId.packAddress(Tile.terrainSheetIdx, (r ? 13 : 12) + (u ? 0 : 1) * 32), transitionColor, 0);
 		}
 
 		if (!d && !l) {
-			screen.render(x * 16 + 0, y * 16 + 8, 2, col, 0);
+			screen.renderSpriteColored(x * 16 + 0, y * 16 + 8, SpriteId.packAddress(Tile.terrainSheetIdx, 2), col, 0);
 		} else {
-			screen.render(x * 16 + 0, y * 16 + 8, (l ? 11 : 12) + (d ? 2 : 1) * 32, transitionColor, 0);
+			screen.renderSpriteColored(x * 16 + 0, y * 16 + 8, SpriteId.packAddress(Tile.terrainSheetIdx, (l ? 11 : 12) + (d ? 2 : 1) * 32), transitionColor, 0);
 		}
 		if (!d && !r) {
-			screen.render(x * 16 + 8, y * 16 + 8, 3, col, 0);
+			screen.renderSpriteColored(x * 16 + 8, y * 16 + 8, SpriteId.packAddress(Tile.terrainSheetIdx, 3), col, 0);
 		} else {
-			screen.render(x * 16 + 8, y * 16 + 8, (r ? 13 : 12) + (d ? 2 : 1) * 32, transitionColor, 0);
+			screen.renderSpriteColored(x * 16 + 8, y * 16 + 8, SpriteId.packAddress(Tile.terrainSheetIdx, (r ? 13 : 12) + (d ? 2 : 1) * 32), transitionColor, 0);
 		}
 	}
 

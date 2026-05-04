@@ -1,5 +1,6 @@
 package game.level.tile;
 
+import engine.gfx.SpriteId;
 import engine.level.tile.Tile;
 
 import engine.entity.Entity;
@@ -38,37 +39,37 @@ class HardRockTile extends Tile {
 
 		if (!u && !l) {
 			if (!ul)
-				screen.render(x * 16 + 0, y * 16 + 0, 0, col, 0);
+				screen.renderSpriteColored(x * 16 + 0, y * 16 + 0, SpriteId.packAddress(Tile.terrainSheetIdx, 0), col, 0);
 			else
-				screen.render(x * 16 + 0, y * 16 + 0, 7 + 0 * 32, transitionColor, 3);
+				screen.renderSpriteColored(x * 16 + 0, y * 16 + 0, SpriteId.packAddress(Tile.terrainSheetIdx, 7 + 0 * 32), transitionColor, 3);
 		} else {
-			screen.render(x * 16 + 0, y * 16 + 0, (l ? 6 : 5) + (u ? 2 : 1) * 32, transitionColor, 3);
+			screen.renderSpriteColored(x * 16 + 0, y * 16 + 0, SpriteId.packAddress(Tile.terrainSheetIdx, (l ? 6 : 5) + (u ? 2 : 1) * 32), transitionColor, 3);
 		}
 
 		if (!u && !r) {
 			if (!ur)
-				screen.render(x * 16 + 8, y * 16 + 0, 1, col, 0);
+				screen.renderSpriteColored(x * 16 + 8, y * 16 + 0, SpriteId.packAddress(Tile.terrainSheetIdx, 1), col, 0);
 			else
-				screen.render(x * 16 + 8, y * 16 + 0, 8 + 0 * 32, transitionColor, 3);
+				screen.renderSpriteColored(x * 16 + 8, y * 16 + 0, SpriteId.packAddress(Tile.terrainSheetIdx, 8 + 0 * 32), transitionColor, 3);
 		} else {
-			screen.render(x * 16 + 8, y * 16 + 0, (r ? 4 : 5) + (u ? 2 : 1) * 32, transitionColor, 3);
+			screen.renderSpriteColored(x * 16 + 8, y * 16 + 0, SpriteId.packAddress(Tile.terrainSheetIdx, (r ? 4 : 5) + (u ? 2 : 1) * 32), transitionColor, 3);
 		}
 
 		if (!d && !l) {
 			if (!dl)
-				screen.render(x * 16 + 0, y * 16 + 8, 2, col, 0);
+				screen.renderSpriteColored(x * 16 + 0, y * 16 + 8, SpriteId.packAddress(Tile.terrainSheetIdx, 2), col, 0);
 			else
-				screen.render(x * 16 + 0, y * 16 + 8, 7 + 1 * 32, transitionColor, 3);
+				screen.renderSpriteColored(x * 16 + 0, y * 16 + 8, SpriteId.packAddress(Tile.terrainSheetIdx, 7 + 1 * 32), transitionColor, 3);
 		} else {
-			screen.render(x * 16 + 0, y * 16 + 8, (l ? 6 : 5) + (d ? 0 : 1) * 32, transitionColor, 3);
+			screen.renderSpriteColored(x * 16 + 0, y * 16 + 8, SpriteId.packAddress(Tile.terrainSheetIdx, (l ? 6 : 5) + (d ? 0 : 1) * 32), transitionColor, 3);
 		}
 		if (!d && !r) {
 			if (!dr)
-				screen.render(x * 16 + 8, y * 16 + 8, 3, col, 0);
+				screen.renderSpriteColored(x * 16 + 8, y * 16 + 8, SpriteId.packAddress(Tile.terrainSheetIdx, 3), col, 0);
 			else
-				screen.render(x * 16 + 8, y * 16 + 8, 8 + 1 * 32, transitionColor, 3);
+				screen.renderSpriteColored(x * 16 + 8, y * 16 + 8, SpriteId.packAddress(Tile.terrainSheetIdx, 8 + 1 * 32), transitionColor, 3);
 		} else {
-			screen.render(x * 16 + 8, y * 16 + 8, (r ? 4 : 5) + (d ? 0 : 1) * 32, transitionColor, 3);
+			screen.renderSpriteColored(x * 16 + 8, y * 16 + 8, SpriteId.packAddress(Tile.terrainSheetIdx, (r ? 4 : 5) + (d ? 0 : 1) * 32), transitionColor, 3);
 		}
 	}
 

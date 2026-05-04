@@ -1,5 +1,6 @@
 package game.level.tile;
 
+import engine.gfx.SpriteId;
 import engine.level.tile.Tile;
 
 import engine.entity.Entity;
@@ -38,26 +39,26 @@ class LavaTile extends Tile {
 		var sr = r && level.getTile(x + 1, y).connectsToSand;
 
 		if (!u && !l) {
-			screen.render(x * 16 + 0, y * 16 + 0, wRandom.nextInt(4), col, wRandom.nextInt(4));
+			screen.renderSpriteColored(x * 16 + 0, y * 16 + 0, SpriteId.packAddress(Tile.terrainSheetIdx, wRandom.nextInt(4)), col, wRandom.nextInt(4));
 		} else {
-			screen.render(x * 16 + 0, y * 16 + 0, (l ? 14 : 15) + (u ? 0 : 1) * 32, (su || sl) ? transitionColor2 : transitionColor1, 0);
+			screen.renderSpriteColored(x * 16 + 0, y * 16 + 0, SpriteId.packAddress(Tile.terrainSheetIdx, (l ? 14 : 15) + (u ? 0 : 1) * 32), (su || sl) ? transitionColor2 : transitionColor1, 0);
 		}
 
 		if (!u && !r) {
-			screen.render(x * 16 + 8, y * 16 + 0, wRandom.nextInt(4), col, wRandom.nextInt(4));
+			screen.renderSpriteColored(x * 16 + 8, y * 16 + 0, SpriteId.packAddress(Tile.terrainSheetIdx, wRandom.nextInt(4)), col, wRandom.nextInt(4));
 		} else {
-			screen.render(x * 16 + 8, y * 16 + 0, (r ? 16 : 15) + (u ? 0 : 1) * 32, (su || sr) ? transitionColor2 : transitionColor1, 0);
+			screen.renderSpriteColored(x * 16 + 8, y * 16 + 0, SpriteId.packAddress(Tile.terrainSheetIdx, (r ? 16 : 15) + (u ? 0 : 1) * 32), (su || sr) ? transitionColor2 : transitionColor1, 0);
 		}
 
 		if (!d && !l) {
-			screen.render(x * 16 + 0, y * 16 + 8, wRandom.nextInt(4), col, wRandom.nextInt(4));
+			screen.renderSpriteColored(x * 16 + 0, y * 16 + 8, SpriteId.packAddress(Tile.terrainSheetIdx, wRandom.nextInt(4)), col, wRandom.nextInt(4));
 		} else {
-			screen.render(x * 16 + 0, y * 16 + 8, (l ? 14 : 15) + (d ? 2 : 1) * 32, (sd || sl) ? transitionColor2 : transitionColor1, 0);
+			screen.renderSpriteColored(x * 16 + 0, y * 16 + 8, SpriteId.packAddress(Tile.terrainSheetIdx, (l ? 14 : 15) + (d ? 2 : 1) * 32), (sd || sl) ? transitionColor2 : transitionColor1, 0);
 		}
 		if (!d && !r) {
-			screen.render(x * 16 + 8, y * 16 + 8, wRandom.nextInt(4), col, wRandom.nextInt(4));
+			screen.renderSpriteColored(x * 16 + 8, y * 16 + 8, SpriteId.packAddress(Tile.terrainSheetIdx, wRandom.nextInt(4)), col, wRandom.nextInt(4));
 		} else {
-			screen.render(x * 16 + 8, y * 16 + 8, (r ? 16 : 15) + (d ? 2 : 1) * 32, (sd || sr) ? transitionColor2 : transitionColor1, 0);
+			screen.renderSpriteColored(x * 16 + 8, y * 16 + 8, SpriteId.packAddress(Tile.terrainSheetIdx, (r ? 16 : 15) + (d ? 2 : 1) * 32), (sd || sr) ? transitionColor2 : transitionColor1, 0);
 		}
 	}
 

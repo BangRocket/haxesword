@@ -26,11 +26,11 @@ class Engine extends hxd.App {
 		Screen.initPalette();
 	}
 
-	function initScreen(w:Int, h:Int, iconSheet:SpriteSheet, ?spriteSheet:SpriteSheet) {
+	function initScreen(w:Int, h:Int) {
 		WIDTH = w;
 		HEIGHT = h;
-		screen = new Screen(w, h, iconSheet, spriteSheet);
-		lightScreen = new Screen(w, h, iconSheet);
+		screen = new Screen(w, h);
+		lightScreen = new Screen(w, h);
 		gpuRenderer = new GpuRenderer(w, h, s2d);
 		screen.gpu = gpuRenderer;
 	}

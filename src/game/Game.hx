@@ -14,6 +14,7 @@ import engine.level.tile.Tile;
 import engine.item.resource.Resource;
 import game.entity.AirWizard;
 import game.entity.Furniture;
+import game.entity.Player;
 import game.entity.Slime;
 import game.entity.Spark;
 import game.entity.Zombie;
@@ -79,8 +80,7 @@ class Game extends Engine {
 		var uiSheet = new SpriteSheet(uiSprites);
 		var playerSheet = new SpriteSheet(playerSprites);
 		var monsterSheet = new SpriteSheet(monsterSprites);
-		initScreen(320, 240, iconSheet, spritesSheet);
-		screen.setCategorySheets(terrainSheet, itemSheet, uiSheet, playerSheet, monsterSheet);
+		initScreen(320, 240);
 
 		updateDisplayScale();
 		window.resize(1280, 960);
@@ -96,23 +96,13 @@ class Game extends Engine {
 		Font.init(spriteRegistry);
 		screen.spriteRegistry = spriteRegistry;
 
-		var defaultIdx = spriteRegistry.registerEngineSheet("legacy_default", iconSheet);
-		var spritesIdx = spriteRegistry.registerEngineSheet("legacy_sprites", spritesSheet);
-		var terrainIdx = spriteRegistry.registerEngineSheet("legacy_terrain", terrainSheet);
-		var itemsIdx = spriteRegistry.registerEngineSheet("legacy_items", itemSheet);
-		var uiIdx = spriteRegistry.registerEngineSheet("legacy_ui", uiSheet);
-		var playerIdx = spriteRegistry.registerEngineSheet("legacy_player", playerSheet);
-		var monsterIdx = spriteRegistry.registerEngineSheet("legacy_monster", monsterSheet);
-
-		var sheetMap = new haxe.ds.ObjectMap<engine.gfx.SpriteSheet, Int>();
-		sheetMap.set(iconSheet, defaultIdx);
-		sheetMap.set(spritesSheet, spritesIdx);
-		sheetMap.set(terrainSheet, terrainIdx);
-		sheetMap.set(itemSheet, itemsIdx);
-		sheetMap.set(uiSheet, uiIdx);
-		sheetMap.set(playerSheet, playerIdx);
-		sheetMap.set(monsterSheet, monsterIdx);
-		screen.setLegacySheetMap(sheetMap);
+		spriteRegistry.registerEngineSheet("legacy_default", iconSheet);
+		spriteRegistry.registerEngineSheet("legacy_sprites", spritesSheet);
+		spriteRegistry.registerEngineSheet("legacy_terrain", terrainSheet);
+		spriteRegistry.registerEngineSheet("legacy_items",   itemSheet);
+		spriteRegistry.registerEngineSheet("legacy_ui",      uiSheet);
+		spriteRegistry.registerEngineSheet("legacy_player",  playerSheet);
+		spriteRegistry.registerEngineSheet("legacy_monster", monsterSheet);
 		heartFullId = spriteRegistry.get("HEART_FULL");
 		heartEmptyId = spriteRegistry.get("HEART_EMPTY");
 		hudBgBlackId = spriteRegistry.get("HUD_BG_BLACK");
@@ -148,7 +138,10 @@ class Game extends Engine {
 		Zombie.baseSpriteId    = spriteRegistry.defineSprite("MOB_ZOMBIE",    "legacy_player",  0,  0);
 		AirWizard.baseSpriteId = spriteRegistry.defineSprite("MOB_AIRWIZARD", "legacy_player",  10, 0);
 		Tile.grass.spriteId    = spriteRegistry.defineSprite("TILE_GRASS",   "legacy_terrain", 0, 0);
+		Tile.terrainSheetIdx   = Tile.grass.spriteId.getSheetIndex();
 		TitleMenu.titleLogoBaseId = spriteRegistry.defineSprite("TITLE_LOGO_BASE", "legacy_ui", 0, 0);
+		Player.bodySheetIdx       = Zombie.baseSpriteId.getSheetIndex();
+		Player.uiSheetIdx         = TitleMenu.titleLogoBaseId.getSheetIndex();
 
 		resetGame();
 		setMenu(new TitleMenu());

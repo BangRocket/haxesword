@@ -10,9 +10,6 @@ class Screen {
 	public static inline var BIT_MIRROR_Y = 0x02;
 	public static inline var LIGHT_SCALE = 4;
 
-	private static inline var TILE_STRIDE = 32;
-	private static inline var MAX_TILE_ROW = 32;
-
 	public var w:Int;
 	public var h:Int;
 	public var pixels:Array<Int>;
@@ -41,25 +38,10 @@ class Screen {
 		}
 	}
 
-	var sheet:SpriteSheet;
-	public var colorSheet:SpriteSheet;
-	public var terrainSheet:SpriteSheet;
-	public var itemSheet:SpriteSheet;
-	public var uiSheet:SpriteSheet;
-	public var playerSheet:SpriteSheet;
-	public var monsterSheet:SpriteSheet;
 	public var gpu:GpuRenderer;
 	public var spriteRegistry:SpriteRegistry;
 
-	// Per-tile-row dispatch table
-	var rowSheet:Vector<SpriteSheet>;
-	var rowOffsetY:Vector<Int>;
-	var rowSheetIdx:Vector<Int>;
-	var sheetIdxByEngineSheet:haxe.ds.ObjectMap<SpriteSheet, Int>;
-
-	public function new(w:Int, h:Int, sheet:SpriteSheet, ?colorSheet:SpriteSheet) {
-		this.sheet = sheet;
-		this.colorSheet = colorSheet;
+	public function new(w:Int, h:Int) {
 		this.w = w;
 		this.h = h;
 		lightW = (w + LIGHT_SCALE - 1) >> 2;
@@ -68,57 +50,6 @@ class Screen {
 		light = new Vector<Int>(lightW * lightH);
 		for (i in 0...w * h) {
 			pixels.push(0xFF000000);
-		}
-		rowSheet = new Vector<SpriteSheet>(MAX_TILE_ROW);
-		rowOffsetY = new Vector<Int>(MAX_TILE_ROW);
-		rowSheetIdx = new Vector<Int>(MAX_TILE_ROW);
-		sheetIdxByEngineSheet = new haxe.ds.ObjectMap<SpriteSheet, Int>();
-		for (i in 0...MAX_TILE_ROW) rowSheetIdx[i] = -1;
-		rebuildSheetTable();
-	}
-
-	public function setCategorySheets(terrainSheet:SpriteSheet, itemSheet:SpriteSheet, uiSheet:SpriteSheet, playerSheet:SpriteSheet, monsterSheet:SpriteSheet):Void {
-		this.terrainSheet = terrainSheet;
-		this.itemSheet = itemSheet;
-		this.uiSheet = uiSheet;
-		this.playerSheet = playerSheet;
-		this.monsterSheet = monsterSheet;
-		rebuildSheetTable();
-	}
-
-	public function setLegacySheetMap(map:haxe.ds.ObjectMap<SpriteSheet, Int>):Void {
-		sheetIdxByEngineSheet = map;
-		for (row in 0...MAX_TILE_ROW) {
-			var s = rowSheet[row];
-			if (s != null) {
-				var idx = sheetIdxByEngineSheet.get(s);
-				rowSheetIdx[row] = (idx != null) ? idx : -1;
-			}
-		}
-	}
-
-	function rebuildSheetTable():Void {
-		for (row in 0...MAX_TILE_ROW) {
-			var s:SpriteSheet = sheet;
-			var oy:Int = 0;
-			if (((row >= 0 && row <= 3) || row == 8 || row == 9) && terrainSheet != null) {
-				s = terrainSheet;
-				oy = 0;
-			} else if (((row >= 4 && row <= 5) || row == 10) && itemSheet != null) {
-				s = itemSheet;
-				oy = 4;
-			} else if (((row >= 6 && row <= 7) || (row >= 11 && row <= 13) || row == 30) && uiSheet != null) {
-				s = uiSheet;
-				oy = 6;
-			} else if ((row >= 14 && row <= 17) && playerSheet != null) {
-				s = playerSheet;
-				oy = 14;
-			} else if ((row >= 18 && row <= 29) && monsterSheet != null) {
-				s = monsterSheet;
-				oy = 18;
-			}
-			rowSheet[row] = s;
-			rowOffsetY[row] = oy;
 		}
 	}
 
@@ -134,28 +65,6 @@ class Screen {
 		for (i in 0...light.length) {
 			light[i] = brightness;
 		}
-	}
-
-	public function render(xp:Int, yp:Int, tile:Int, colors:Int, bits:Int, ?sourceSheet:SpriteSheet, ?tint:Int = 0) {
-		if (spriteRegistry == null) return;
-		var row = tile >> 5;
-		if (row < 0 || row >= MAX_TILE_ROW) return;
-		var col = tile & 31;
-
-		var sheetIdx:Int;
-		var srcRow:Int;
-		if (sourceSheet != null) {
-			var idx = sheetIdxByEngineSheet.get(sourceSheet);
-			if (idx == null) return;
-			sheetIdx = idx;
-			srcRow = row;
-		} else {
-			sheetIdx = rowSheetIdx[row];
-			if (sheetIdx < 0) return;
-			srcRow = row - rowOffsetY[row];
-		}
-		var id = SpriteId.packAddress(sheetIdx, col + srcRow * 32);
-		renderSpriteColored(xp, yp, id, colors, bits, tint);
 	}
 
 	public function renderSprite(xp:Int, yp:Int, id:SpriteId, flip:Int = 0):Void {
