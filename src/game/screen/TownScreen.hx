@@ -4,12 +4,12 @@ import engine.gfx.Color;
 import engine.gfx.Font;
 import engine.gfx.Screen;
 import engine.screen.Menu;
-import strategy.army.CreatureStack;
-import strategy.core.Player;
-import strategy.core.Resources;
-import strategy.world.Faction;
-import strategy.world.Hero;
-import strategy.world.Town;
+import game.combat.CreatureStack;
+import game.core.Player;
+import game.core.Resources;
+import game.exploration.Faction;
+import game.exploration.Hero;
+import game.exploration.Town;
 
 class TownScreen extends Menu {
 	public static inline var ROW_Y0 = 56;

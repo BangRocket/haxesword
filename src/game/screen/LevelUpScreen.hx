@@ -4,7 +4,7 @@ import engine.gfx.Color;
 import engine.gfx.Font;
 import engine.gfx.Screen;
 import engine.screen.Menu;
-import strategy.world.Hero;
+import game.exploration.Hero;
 
 /**
  * Phase 17: HoMM3-style stat-pick dialog. On level-up the hero is

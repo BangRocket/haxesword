@@ -4,13 +4,13 @@ import engine.gfx.Color;
 import engine.gfx.Font;
 import engine.gfx.Screen;
 import engine.gfx.SpriteId;
-import strategy.world.Hero;
-import strategy.world.MapObject;
-import strategy.world.Mine;
-import strategy.world.ResourcePile;
-import strategy.world.Town;
-import strategy.world.WanderingStack;
-import strategy.world.Faction;
+import game.exploration.Hero;
+import game.exploration.MapObject;
+import game.exploration.Mine;
+import game.exploration.ResourcePile;
+import game.exploration.Town;
+import game.exploration.WanderingStack;
+import game.exploration.Faction;
 
 /**
  * Single dispatch from a MapObject to its on-map presentation. Keeps

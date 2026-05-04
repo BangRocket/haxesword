@@ -4,14 +4,14 @@ import engine.gfx.Color;
 import engine.gfx.Font;
 import engine.gfx.Screen;
 import engine.level.tile.Tile;
-import strategy.combat.BattleGrid;
-import strategy.combat.BattleScene;
-import strategy.combat.Side;
-import strategy.combat.Spells;
+import game.combat.BattleGrid;
+import game.combat.BattleScene;
+import game.combat.Side;
+import game.combat.Spells;
 
 /**
  * Phase 17: pulled out of BattleScene so combat state stays in
- * strategy.combat and presentation stays in game.render.
+ * game.combat and presentation stays in game.render.
  */
 class BattleRenderer {
 	public static function render(scene:BattleScene, screen:Screen):Void {

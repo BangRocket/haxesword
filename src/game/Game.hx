@@ -7,7 +7,7 @@ import engine.gfx.Font;
 import engine.gfx.SpriteRegistry;
 import engine.level.tile.Tile;
 import engine.screen.Menu;
-import strategy.world.Fog;
+import game.exploration.Fog;
 import game.render.BattleRenderer;
 import game.render.MapObjectRenderer;
 import game.screen.LevelUpScreen;
@@ -15,30 +15,30 @@ import game.screen.TitleMenu;
 import game.screen.TownScreen;
 import hxd.Key as HxdKey;
 import hxd.Window;
-import strategy.ai.StrategyAI;
-import strategy.army.Army;
-import strategy.army.CreatureStack;
-import strategy.army.Creatures;
-import strategy.combat.BattleScene;
-import strategy.combat.CombatRequest;
-import strategy.combat.CombatResult;
-import strategy.combat.Side;
-import strategy.core.GameState;
-import strategy.core.Phase;
-import strategy.core.Player;
-import strategy.core.Resources;
-import strategy.world.AdventureMap;
-import strategy.world.Hero;
-import strategy.world.HeroMovementController;
-import strategy.world.MapTile.TerrainType;
-import strategy.world.Mine;
-import strategy.world.Pathfinder;
-import strategy.world.ResourceKind;
-import strategy.world.ResourcePile;
-import strategy.world.StairLink;
-import strategy.world.Town;
-import strategy.world.WanderingStack;
-import strategy.world.World;
+import game.exploration.StrategyAI;
+import game.combat.Army;
+import game.combat.CreatureStack;
+import game.combat.Creatures;
+import game.combat.BattleScene;
+import game.combat.CombatRequest;
+import game.combat.CombatResult;
+import game.combat.Side;
+import game.core.GameState;
+import game.core.Phase;
+import game.core.Player;
+import game.core.Resources;
+import game.exploration.AdventureMap;
+import game.exploration.Hero;
+import game.exploration.HeroMovementController;
+import game.exploration.MapTile.TerrainType;
+import game.exploration.Mine;
+import game.exploration.Pathfinder;
+import game.exploration.ResourceKind;
+import game.exploration.ResourcePile;
+import game.exploration.StairLink;
+import game.exploration.Town;
+import game.exploration.WanderingStack;
+import game.exploration.World;
 
 class Game extends Engine {
 	public static inline var NAME = "Haxecraft";
@@ -189,7 +189,7 @@ class Game extends Engine {
 
 		// Phase 13 demo: a neutral Castle town just south of the hero.
 		// Walking onto it captures it and opens the TownScreen.
-		surface.addObject(new Town(11, 11, strategy.world.Faction.CASTLE, "Stonehold"));
+		surface.addObject(new Town(11, 11, game.exploration.Faction.CASTLE, "Stonehold"));
 
 		var human = new Player(0, "Human",  true,  new Resources({gold: 5000, wood: 10, ore: 10}));
 		var ai    = new Player(1, "AI",     false, new Resources({gold: 2000}));
@@ -734,7 +734,7 @@ class Game extends Engine {
 		gpuRenderer.fillRect(rx + rw - 1, ry,          1,  rh, rectCol);
 	}
 
-	static function terrainColor(t:strategy.world.MapTile.TerrainType, passable:Bool):Int {
+	static function terrainColor(t:game.exploration.MapTile.TerrainType, passable:Bool):Int {
 		return switch (t) {
 			case Grass: 0xFF345834;
 			case Dirt:  0xFF6b4a2e;
@@ -751,7 +751,7 @@ class Game extends Engine {
 		}
 	}
 
-	static function objectColor(o:strategy.world.MapObject):Int {
+	static function objectColor(o:game.exploration.MapObject):Int {
 		if (Std.isOfType(o, Town))           return 0xFFFFFFFF;
 		if (Std.isOfType(o, Mine))           return 0xFFFFD700;
 		if (Std.isOfType(o, ResourcePile))   return 0xFFFFFF80;
@@ -780,7 +780,7 @@ class Game extends Engine {
 		Font.draw(label, screen, x, y, col);
 	}
 
-	static function describeObject(o:strategy.world.MapObject):String {
+	static function describeObject(o:game.exploration.MapObject):String {
 		if (Std.isOfType(o, ResourcePile)) {
 			var p:ResourcePile = cast o;
 			return '${p.amount} ${p.kind.shortName()}';
@@ -846,7 +846,7 @@ class Game extends Engine {
 		}
 	}
 
-	static function terrainName(t:strategy.world.MapTile.TerrainType):String {
+	static function terrainName(t:game.exploration.MapTile.TerrainType):String {
 		return switch (t) {
 			case Grass: "Grass";
 			case Dirt:  "Dirt";
