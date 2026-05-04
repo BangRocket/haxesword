@@ -76,7 +76,7 @@ class Game extends Engine {
 
 		spriteRegistry = new SpriteRegistry();
 		AtlasLoader.loadManifest("atlases/ui.json",      spriteRegistry);
-		AtlasLoader.loadManifest("atlases/icons.json",   spriteRegistry);
+		AtlasLoader.loadManifest("atlases/font.json",    spriteRegistry);
 		AtlasLoader.loadManifest("atlases/items.json",   spriteRegistry);
 		AtlasLoader.loadManifest("atlases/terrain.json", spriteRegistry);
 		AtlasLoader.loadManifest("atlases/player.json",  spriteRegistry);
@@ -121,8 +121,10 @@ class Game extends Engine {
 		Tile.grass.spriteId       = spriteRegistry.get("TILE_GRASS");
 		Tile.terrainSheetIdx      = Tile.grass.spriteId.getSheetIndex();
 		TitleMenu.titleLogoBaseId = spriteRegistry.get("TITLE_LOGO_BASE");
-		Player.bodySheetIdx       = Zombie.baseSpriteId.getSheetIndex();
-		Player.uiSheetIdx         = TitleMenu.titleLogoBaseId.getSheetIndex();
+		Player.bodySheetIdx       = spriteRegistry.get("PLAYER_BODY").getSheetIndex();
+		Player.waterBubbleId      = spriteRegistry.get("PLAYER_WATER_BUBBLE");
+		Player.splashVertId       = spriteRegistry.get("PLAYER_SPLASH_VERT");
+		Player.splashHorizId      = spriteRegistry.get("PLAYER_SPLASH_HORIZ");
 
 		resetGame();
 		setMenu(new TitleMenu());

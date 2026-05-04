@@ -21,7 +21,9 @@ import engine.sound.Sound;
 
 class Player extends Mob {
 	public static var bodySheetIdx:Int = -1;
-	public static var uiSheetIdx:Int = -1;
+	public static var waterBubbleId:SpriteId = SpriteId.NONE;
+	public static var splashVertId:SpriteId = SpriteId.NONE;
+	public static var splashHorizId:SpriteId = SpriteId.NONE;
 
 	private var input:InputHandler;
 	private var attackTime:Int;
@@ -313,13 +315,13 @@ class Player extends Mob {
 			if (Std.int(tickTime / 8) % 2 == 0) {
 				waterColor = Color.get(-1, 335, 5, 115);
 			}
-			screen.renderSpriteColored(xo + 0, yo + 3, SpriteId.packAddress(Player.uiSheetIdx, 5 + 7 * 32), waterColor, 0);
-			screen.renderSpriteColored(xo + 8, yo + 3, SpriteId.packAddress(Player.uiSheetIdx, 5 + 7 * 32), waterColor, 1);
+			screen.renderSpriteColored(xo + 0, yo + 3, Player.waterBubbleId, waterColor, 0);
+			screen.renderSpriteColored(xo + 8, yo + 3, Player.waterBubbleId, waterColor, 1);
 		}
 
 		if (attackTime > 0 && attackDir == 1) {
-			screen.renderSpriteColored(xo + 0, yo - 4, SpriteId.packAddress(Player.uiSheetIdx, 6 + 7 * 32), Color.get(-1, 555, 555, 555), 0);
-			screen.renderSpriteColored(xo + 8, yo - 4, SpriteId.packAddress(Player.uiSheetIdx, 6 + 7 * 32), Color.get(-1, 555, 555, 555), 1);
+			screen.renderSpriteColored(xo + 0, yo - 4, Player.splashVertId, Color.get(-1, 555, 555, 555), 0);
+			screen.renderSpriteColored(xo + 8, yo - 4, Player.splashVertId, Color.get(-1, 555, 555, 555), 1);
 			if (attackItem != null) {
 				attackItem.renderIcon(screen, xo + 4, yo - 4);
 			}
@@ -342,22 +344,22 @@ class Player extends Mob {
 		}
 
 		if (attackTime > 0 && attackDir == 2) {
-			screen.renderSpriteColored(xo - 4, yo,     SpriteId.packAddress(Player.uiSheetIdx, 7 + 7 * 32), Color.get(-1, 555, 555, 555), 1);
-			screen.renderSpriteColored(xo - 4, yo + 8, SpriteId.packAddress(Player.uiSheetIdx, 7 + 7 * 32), Color.get(-1, 555, 555, 555), 3);
+			screen.renderSpriteColored(xo - 4, yo,     Player.splashHorizId, Color.get(-1, 555, 555, 555), 1);
+			screen.renderSpriteColored(xo - 4, yo + 8, Player.splashHorizId, Color.get(-1, 555, 555, 555), 3);
 			if (attackItem != null) {
 				attackItem.renderIcon(screen, xo - 4, yo + 4);
 			}
 		}
 		if (attackTime > 0 && attackDir == 3) {
-			screen.renderSpriteColored(xo + 8 + 4, yo,     SpriteId.packAddress(Player.uiSheetIdx, 7 + 7 * 32), Color.get(-1, 555, 555, 555), 0);
-			screen.renderSpriteColored(xo + 8 + 4, yo + 8, SpriteId.packAddress(Player.uiSheetIdx, 7 + 7 * 32), Color.get(-1, 555, 555, 555), 2);
+			screen.renderSpriteColored(xo + 8 + 4, yo,     Player.splashHorizId, Color.get(-1, 555, 555, 555), 0);
+			screen.renderSpriteColored(xo + 8 + 4, yo + 8, Player.splashHorizId, Color.get(-1, 555, 555, 555), 2);
 			if (attackItem != null) {
 				attackItem.renderIcon(screen, xo + 8 + 4, yo + 4);
 			}
 		}
 		if (attackTime > 0 && attackDir == 0) {
-			screen.renderSpriteColored(xo + 0, yo + 8 + 4, SpriteId.packAddress(Player.uiSheetIdx, 6 + 7 * 32), Color.get(-1, 555, 555, 555), 2);
-			screen.renderSpriteColored(xo + 8, yo + 8 + 4, SpriteId.packAddress(Player.uiSheetIdx, 6 + 7 * 32), Color.get(-1, 555, 555, 555), 3);
+			screen.renderSpriteColored(xo + 0, yo + 8 + 4, Player.splashVertId, Color.get(-1, 555, 555, 555), 2);
+			screen.renderSpriteColored(xo + 8, yo + 8 + 4, Player.splashVertId, Color.get(-1, 555, 555, 555), 3);
 			if (attackItem != null) {
 				attackItem.renderIcon(screen, xo + 4, yo + 8 + 4);
 			}

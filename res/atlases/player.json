@@ -9,6 +9,7 @@
     }
   ],
   "sprites": {
+    "PLAYER_BODY":   { "sheet": "player_8", "col": 0,  "row": 0 },
     "MOB_ZOMBIE":    { "sheet": "player_8", "col": 0,  "row": 0 },
     "MOB_AIRWIZARD": { "sheet": "player_8", "col": 10, "row": 0 }
   }
