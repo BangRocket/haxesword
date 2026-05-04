@@ -7,6 +7,7 @@ class World {
 
 	public function new(maps:Array<AdventureMap>) {
 		this.maps = maps;
+		for (i in 0...maps.length) maps[i].mapIdx = i;
 		this.stairs = [];
 		this.stairsByMap = [for (_ in maps) []];
 	}

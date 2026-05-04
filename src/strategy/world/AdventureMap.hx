@@ -13,6 +13,7 @@ class AdventureMap extends Level {
 	public var nativeFaction:Int;
 	public var mapTiles:Array<MapTile>;
 	public var objects:Array<MapObject>;
+	public var mapIdx:Int = 0; // assigned by World on construction
 
 	public function new(w:Int, h:Int, nativeFaction:Int = 0) {
 		super(w, h);
@@ -30,6 +31,7 @@ class AdventureMap extends Level {
 	}
 
 	public function addObject(o:MapObject):Int {
+		o.mapIdx = mapIdx;
 		var id = objects.length;
 		objects.push(o);
 		mapTile(o.x, o.y).objectId = id;

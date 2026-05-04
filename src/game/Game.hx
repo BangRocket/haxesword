@@ -7,6 +7,7 @@ import engine.gfx.Font;
 import engine.gfx.SpriteRegistry;
 import engine.level.tile.Tile;
 import engine.screen.Menu;
+import strategy.world.Fog;
 import game.screen.TitleMenu;
 import game.screen.TownScreen;
 import hxd.Key as HxdKey;
@@ -62,6 +63,7 @@ class Game extends Engine {
 	var lastCombatLog:String = "";
 
 	var debugOverlay:Bool = false;
+	var fogEnabled:Bool = true;
 	var lastClickedTile:{ tx:Int, ty:Int, map:Int } = null;
 	var camX:Int = 0;
 	var camY:Int = 0;
@@ -187,6 +189,9 @@ class Game extends Engine {
 		hero.owner = human.id;
 
 		gameState = new GameState(w, [human, ai], human.id);
+		human.initFog(w);
+		ai.initFog(w);
+		human.applyVision();
 		heroMover = new HeroMovementController(hero, w, human);
 	}
 
@@ -237,6 +242,9 @@ class Game extends Engine {
 		if (input.debugInfo.clicked) {
 			debugOverlay = !debugOverlay;
 		}
+		if (HxdKey.isPressed(HxdKey.F3)) {
+			fogEnabled = !fogEnabled;
+		}
 
 		var phase = gameState.turnController.phase;
 		var humansTurn = switch (phase) {
@@ -259,6 +267,8 @@ class Game extends Engine {
 
 		gameState.turnController.tick();
 		heroMover.tick();
+		// Re-reveal continuously as the hero walks.
+		gameState.players[0].applyVision();
 		world.maps[activeMapIndex].tick();
 
 		// Phase 11: hero arrived at a tile blocked by a wandering stack.
@@ -381,6 +391,7 @@ class Game extends Engine {
 			world.maps[activeMapIndex].renderBackground(screen, camX, camY);
 			renderPathPreview();
 			renderMapObjects();
+			renderFog();
 			if (activeMapIndex == hero.mapIdx) hero.render(screen, camX, camY);
 			renderDebugBanner();
 			renderHeroHud();
@@ -476,11 +487,36 @@ class Game extends Engine {
 
 	function renderMapObjects():Void {
 		var m = world.maps[activeMapIndex];
+		var fog = gameState.players[0].fogByMap[activeMapIndex];
 		for (i in 1...m.objects.length) {
 			var o = m.objects[i];
 			if (o == null) continue;
-			if (o == hero) continue; // hero rendered separately so it's drawn on top
+			if (o == hero) continue;
+			if (fogEnabled && fog != null && fog.get(o.x, o.y) == Fog.UNSEEN) continue;
 			o.render(screen, camX, camY);
+		}
+	}
+
+	function renderFog():Void {
+		if (!fogEnabled) return;
+		var fog = gameState.players[0].fogByMap[activeMapIndex];
+		if (fog == null) return;
+		var m = world.maps[activeMapIndex];
+		var grassId = Tile.grass.spriteId;
+		var blackCol = Color.get(0, 0, 0, 0);
+		var x0 = Std.int(camX / 16);
+		var y0 = Std.int(camY / 16);
+		var x1 = Std.int((camX + screen.w) / 16) + 1;
+		var y1 = Std.int((camY + screen.h) / 16) + 1;
+		for (ty in y0...y1) {
+			if (ty < 0 || ty >= m.h) continue;
+			for (tx in x0...x1) {
+				if (tx < 0 || tx >= m.w) continue;
+				if (fog.get(tx, ty) != Fog.UNSEEN) continue;
+				for (qy in 0...2) for (qx in 0...2) {
+					screen.renderSpriteColored(tx * 16 + qx * 8 - camX, ty * 16 + qy * 8 - camY, grassId, blackCol, 0);
+				}
+			}
 		}
 	}
 

@@ -9,6 +9,7 @@ import engine.gfx.Screen;
 class MapObject {
 	public var x:Int;
 	public var y:Int;
+	public var mapIdx:Int = 0;
 	public var owner:Int;
 	public var blocksMovement:Bool;
 

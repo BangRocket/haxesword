@@ -1,8 +1,10 @@
 package strategy.core;
 
+import strategy.world.Fog;
 import strategy.world.Hero;
 import strategy.world.Mine;
 import strategy.world.Town;
+import strategy.world.World;
 
 class Player {
 	public var id:Int;
@@ -13,6 +15,7 @@ class Player {
 	public var dailyIncome:Resources;
 	public var ownedMines:Array<Mine>;
 	public var ownedTowns:Array<Town>;
+	public var fogByMap:Array<Fog>;
 
 	public function new(id:Int, name:String, isHuman:Bool, ?starter:Resources) {
 		this.id = id;
@@ -23,6 +26,28 @@ class Player {
 		this.dailyIncome = new Resources();
 		this.ownedMines = [];
 		this.ownedTowns = [];
+		this.fogByMap = [];
+	}
+
+	public function initFog(world:World):Void {
+		fogByMap = [for (m in world.maps) new Fog(m.w, m.h)];
+	}
+
+	/**
+	 * Phase 14: refresh per-map fog from owned heroes / towns / mines.
+	 * Call at the start of this player's turn.
+	 */
+	public function applyVision():Void {
+		for (f in fogByMap) f.endTurnFade();
+		for (h in heroes) {
+			if (fogByMap[h.mapIdx] != null) fogByMap[h.mapIdx].reveal(h.x, h.y, h.scoutingRadius);
+		}
+		for (t in ownedTowns) {
+			if (fogByMap[t.mapIdx] != null) fogByMap[t.mapIdx].reveal(t.x, t.y, 6);
+		}
+		for (m in ownedMines) {
+			if (fogByMap[m.mapIdx] != null) fogByMap[m.mapIdx].reveal(m.x, m.y, 2);
+		}
 	}
 
 	public function recomputeDailyIncome():Void {

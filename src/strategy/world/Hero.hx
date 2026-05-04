@@ -22,7 +22,6 @@ class Hero extends MapObject {
 
 	public var name:String;
 	public var faction:Int;
-	public var mapIdx:Int = 0;
 	public var level:Int = 1;
 	public var experience:Int = 0;
 
@@ -36,6 +35,7 @@ class Hero extends MapObject {
 	public var mana:Int = 10;
 	public var maxMovement:Int = 1500;
 	public var movementRemaining:Int = 1500;
+	public var scoutingRadius:Int = 5;
 
 	// Hero's army stacks — populated by buildDemoWorld for now; recruited
 	// from towns once Phase 13 lands.
