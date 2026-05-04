@@ -31,7 +31,7 @@ class Engine extends hxd.App {
 		HEIGHT = h;
 		screen = new Screen(w, h, iconSheet, spriteSheet);
 		lightScreen = new Screen(w, h, iconSheet);
-		gpuRenderer = new GpuRenderer(w, h, iconSheet, spriteSheet, s2d);
+		gpuRenderer = new GpuRenderer(w, h, s2d);
 		screen.gpu = gpuRenderer;
 	}
 

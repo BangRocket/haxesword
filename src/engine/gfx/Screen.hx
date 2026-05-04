@@ -137,108 +137,25 @@ class Screen {
 	}
 
 	public function render(xp:Int, yp:Int, tile:Int, colors:Int, bits:Int, ?sourceSheet:SpriteSheet, ?tint:Int = 0) {
+		if (spriteRegistry == null) return;
 		var row = tile >> 5;
 		if (row < 0 || row >= MAX_TILE_ROW) return;
 		var col = tile & 31;
 
-		if (spriteRegistry != null) {
-			var sheetIdx:Int;
-			var srcRow:Int;
-			if (sourceSheet != null) {
-				var idx = sheetIdxByEngineSheet.get(sourceSheet);
-				if (idx == null) return;
-				sheetIdx = idx;
-				srcRow = row;
-			} else {
-				sheetIdx = rowSheetIdx[row];
-				if (sheetIdx < 0) return;
-				srcRow = row - rowOffsetY[row];
-			}
-			var id = SpriteId.packAddress(sheetIdx, col + srcRow * 32);
-			renderSpriteColored(xp, yp, id, colors, bits, tint);
-			return;
-		}
-
-		var s:SpriteSheet;
-		var offY:Int;
+		var sheetIdx:Int;
+		var srcRow:Int;
 		if (sourceSheet != null) {
-			s = sourceSheet;
-			offY = 0;
+			var idx = sheetIdxByEngineSheet.get(sourceSheet);
+			if (idx == null) return;
+			sheetIdx = idx;
+			srcRow = row;
 		} else {
-			s = rowSheet[row];
-			offY = rowOffsetY[row];
+			sheetIdx = rowSheetIdx[row];
+			if (sheetIdx < 0) return;
+			srcRow = row - rowOffsetY[row];
 		}
-		xp -= xOffset;
-		yp -= yOffset;
-
-		if (gpu != null) {
-			gpu.addTile(xp, yp, tile, colors, bits, tint);
-			return;
-		}
-
-		var mirrorX = (bits & BIT_MIRROR_X) > 0;
-		var mirrorY = (bits & BIT_MIRROR_Y) > 0;
-
-		var xTile = col;
-		var yTile = row - offY;
-		var maxTileX = s.width >> 3;
-		var maxTileY = s.height >> 3;
-		if (xTile < 0 || yTile < 0 || xTile >= maxTileX || yTile >= maxTileY) return;
-		var toffs = xTile * 8 + yTile * 8 * s.width;
-
-		for (y in 0...8) {
-			var ys = y;
-			if (mirrorY) ys = 7 - y;
-			if (y + yp < 0 || y + yp >= h) continue;
-			for (x in 0...8) {
-				if (x + xp < 0 || x + xp >= w) continue;
-
-				var xs = x;
-				if (mirrorX) xs = 7 - x;
-				var src = xs + ys * s.width + toffs;
-				var rgba = s.rgbaPixels[src];
-				var alpha = (rgba >>> 24) & 255;
-				if (alpha == 0) continue;
-
-				// Grayscale pixels: palette lookup via colors parameter
-				if (s.grayscaleMask[src]) {
-					var palIdx = (colors >> (s.pixels[src] * 8)) & 255;
-					if (palIdx < 255) {
-						pixels[(x + xp) + (y + yp) * w] = palette[palIdx];
-					}
-					continue;
-				}
-
-				// Full-color pixels: render RGBA directly
-				if (tint != 0) {
-					var sr = (rgba >> 16) & 255;
-					var sg = (rgba >> 8) & 255;
-					var sb = rgba & 255;
-					var tr = (tint >> 16) & 255;
-					var tg = (tint >> 8) & 255;
-					var tb = tint & 255;
-					rgba = (alpha << 24) | (Std.int((sr * tr) / 255) << 16) | (Std.int((sg * tg) / 255) << 8) | Std.int((sb * tb) / 255);
-				}
-
-				var dst = (x + xp) + (y + yp) * w;
-				if (alpha == 255) {
-					pixels[dst] = rgba;
-				} else {
-					var dstRgba = pixels[dst];
-					var dstR = (dstRgba >> 16) & 255;
-					var dstG = (dstRgba >> 8) & 255;
-					var dstB = dstRgba & 255;
-					var invA = 255 - alpha;
-					var srcR = (rgba >> 16) & 255;
-					var srcG = (rgba >> 8) & 255;
-					var srcB = rgba & 255;
-					var outR = Std.int((srcR * alpha + dstR * invA) / 255);
-					var outG = Std.int((srcG * alpha + dstG * invA) / 255);
-					var outB = Std.int((srcB * alpha + dstB * invA) / 255);
-					pixels[dst] = 0xFF000000 | (outR << 16) | (outG << 8) | outB;
-				}
-			}
-		}
+		var id = SpriteId.packAddress(sheetIdx, col + srcRow * 32);
+		renderSpriteColored(xp, yp, id, colors, bits, tint);
 	}
 
 	public function renderSprite(xp:Int, yp:Int, id:SpriteId, flip:Int = 0):Void {

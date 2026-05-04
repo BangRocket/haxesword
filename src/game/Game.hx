@@ -72,7 +72,6 @@ class Game extends Engine {
 		var monsterSheet = new SpriteSheet(monsterSprites);
 		initScreen(320, 240, iconSheet, spritesSheet);
 		screen.setCategorySheets(terrainSheet, itemSheet, uiSheet, playerSheet, monsterSheet);
-		gpuRenderer.setCategorySheets(terrainSheet, itemSheet, uiSheet, playerSheet, monsterSheet);
 
 		updateDisplayScale();
 		window.resize(1280, 960);
