@@ -5,8 +5,11 @@ import engine.entity.Mob;
 
 import engine.gfx.Color;
 import engine.gfx.Screen;
+import engine.gfx.SpriteId;
 
 class Spark extends Entity {
+	public static var spriteId:SpriteId = SpriteId.NONE;
+
 	private var lifeTime:Int;
 	public var xa:Float;
 	public var ya:Float;
@@ -57,10 +60,7 @@ class Spark extends Entity {
 			if (Std.int(time / 6) % 2 == 0) return;
 		}
 
-		var xt = 8;
-		var yt = 13;
-
-		screen.render(x - 4, y - 4 - 2, xt + yt * 32, Color.get(-1, 555, 555, 555), random.nextInt(4));
-		screen.render(x - 4, y - 4 + 2, xt + yt * 32, Color.get(-1, 0, 0, 0), random.nextInt(4));
+		screen.renderSpriteColored(x - 4, y - 4 - 2, spriteId, Color.get(-1, 555, 555, 555), random.nextInt(4));
+		screen.renderSpriteColored(x - 4, y - 4 + 2, spriteId, Color.get(-1, 0, 0, 0), random.nextInt(4));
 	}
 }

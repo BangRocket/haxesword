@@ -7,11 +7,13 @@ import engine.gfx.Font;
 import engine.gfx.Screen;
 import engine.gfx.SpriteRegistry;
 import engine.gfx.SpriteSheet;
+import engine.entity.particle.SmashParticle;
 import engine.item.ToolType;
 import engine.level.Level;
 import engine.level.tile.Tile;
 import engine.item.resource.Resource;
 import game.entity.Furniture;
+import game.entity.Spark;
 import game.item.PowerGloveItem;
 import engine.screen.Menu;
 import game.entity.Player;
@@ -128,6 +130,8 @@ class Game extends Engine {
 			spriteRegistry.get("FURNITURE_ICON_WORKBENCH"),
 			spriteRegistry.get("FURNITURE_ICON_LANTERN")
 		];
+		SmashParticle.spriteId = spriteRegistry.get("PARTICLE_SMASH");
+		Spark.spriteId = spriteRegistry.get("PARTICLE_SPARK");
 
 		resetGame();
 		setMenu(new TitleMenu());

@@ -75,18 +75,19 @@ class Engine extends hxd.App {
 		var yy = Std.int((HEIGHT - 8) / 2);
 		var w = msg.length;
 		var h = 1;
+		var frameCol = Color.get(-1, 1, 5, 445);
 
-		screen.render(xx - 8, yy - 8, 0 + 13 * 32, Color.get(-1, 1, 5, 445), 0);
-		screen.render(xx + w * 8, yy - 8, 0 + 13 * 32, Color.get(-1, 1, 5, 445), 1);
-		screen.render(xx - 8, yy + 8, 0 + 13 * 32, Color.get(-1, 1, 5, 445), 2);
-		screen.render(xx + w * 8, yy + 8, 0 + 13 * 32, Color.get(-1, 1, 5, 445), 3);
+		screen.renderSpriteColored(xx - 8, yy - 8, Font.frameCornerId, frameCol, 0);
+		screen.renderSpriteColored(xx + w * 8, yy - 8, Font.frameCornerId, frameCol, 1);
+		screen.renderSpriteColored(xx - 8, yy + 8, Font.frameCornerId, frameCol, 2);
+		screen.renderSpriteColored(xx + w * 8, yy + 8, Font.frameCornerId, frameCol, 3);
 		for (x in 0...w) {
-			screen.render(xx + x * 8, yy - 8, 1 + 13 * 32, Color.get(-1, 1, 5, 445), 0);
-			screen.render(xx + x * 8, yy + 8, 1 + 13 * 32, Color.get(-1, 1, 5, 445), 2);
+			screen.renderSpriteColored(xx + x * 8, yy - 8, Font.frameEdgeHId, frameCol, 0);
+			screen.renderSpriteColored(xx + x * 8, yy + 8, Font.frameEdgeHId, frameCol, 2);
 		}
 		for (y in 0...h) {
-			screen.render(xx - 8, yy + y * 8, 2 + 13 * 32, Color.get(-1, 1, 5, 445), 0);
-			screen.render(xx + w * 8, yy + y * 8, 2 + 13 * 32, Color.get(-1, 1, 5, 445), 1);
+			screen.renderSpriteColored(xx - 8, yy + y * 8, Font.frameEdgeVId, frameCol, 0);
+			screen.renderSpriteColored(xx + w * 8, yy + y * 8, Font.frameEdgeVId, frameCol, 1);
 		}
 
 		if (Std.int(tickCount / 20) % 2 == 0)

@@ -3,9 +3,12 @@ package engine.entity.particle;
 import engine.entity.Entity;
 import engine.gfx.Color;
 import engine.gfx.Screen;
+import engine.gfx.SpriteId;
 import engine.sound.Sound;
 
 class SmashParticle extends Entity {
+	public static var spriteId:SpriteId = SpriteId.NONE;
+
 	static var pool:Array<SmashParticle> = [];
 
 	private var time:Int = 0;
@@ -37,9 +40,9 @@ class SmashParticle extends Entity {
 
 	override public function render(screen:Screen) {
 		var col = Color.get(-1, 555, 555, 555);
-		screen.render(x - 8, y - 8, 5 + 12 * 32, col, 2);
-		screen.render(x - 0, y - 8, 5 + 12 * 32, col, 3);
-		screen.render(x - 8, y - 0, 5 + 12 * 32, col, 0);
-		screen.render(x - 0, y - 0, 5 + 12 * 32, col, 1);
+		screen.renderSpriteColored(x - 8, y - 8, spriteId, col, 2);
+		screen.renderSpriteColored(x - 0, y - 8, spriteId, col, 3);
+		screen.renderSpriteColored(x - 8, y - 0, spriteId, col, 0);
+		screen.renderSpriteColored(x - 0, y - 0, spriteId, col, 1);
 	}
 }
