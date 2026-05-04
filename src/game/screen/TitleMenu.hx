@@ -1,22 +1,23 @@
 package game.screen;
 
-
 import engine.gfx.Color;
 import engine.gfx.Font;
 import engine.gfx.Screen;
 import engine.gfx.SpriteId;
-import engine.sound.Sound;
+import engine.screen.Menu;
+import game.Game;
 
-class TitleMenu extends GameMenu {
+class TitleMenu extends Menu {
 	public static var titleLogoBaseId:SpriteId = SpriteId.NONE;
 
 	var selected = 0;
-
-	static var options = ["Start game", "How to play", "About"];
+	static var options = ["Start game", "Quit"];
 
 	public function new() {
 		super();
 	}
+
+	inline function get_game():Game return cast engine;
 
 	override public function tick() {
 		if (input.up.clicked) selected--;
@@ -28,12 +29,10 @@ class TitleMenu extends GameMenu {
 
 		if (input.attack.clicked || input.menu.clicked) {
 			if (selected == 0) {
-				Sound.test.play();
-				game.resetGame();
-				game.setMenu(null);
+				get_game().setMenu(null);
+			} else if (selected == 1) {
+				hxd.System.exit();
 			}
-			if (selected == 1) game.setMenu(new InstructionsMenu(this));
-			if (selected == 2) game.setMenu(new AboutMenu(this));
 		}
 	}
 
@@ -53,7 +52,7 @@ class TitleMenu extends GameMenu {
 			}
 		}
 
-		for (i in 0...3) {
+		for (i in 0...options.length) {
 			var msg = options[i];
 			var col = Color.get(0, 222, 222, 222);
 			if (i == selected) {
@@ -63,6 +62,6 @@ class TitleMenu extends GameMenu {
 			Font.draw(msg, screen, Std.int((screen.w - msg.length * 8) / 2), (8 + i) * 8, col);
 		}
 
-		Font.draw("(Arrow keys,X and C)", screen, 0, screen.h - 8, Color.get(0, 111, 111, 111));
+		Font.draw("(Arrow keys, X and C)", screen, 0, screen.h - 8, Color.get(0, 111, 111, 111));
 	}
 }

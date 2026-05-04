@@ -1,19 +1,10 @@
 package game.level.tile;
 
-import engine.gfx.SpriteId;
-import engine.level.tile.Tile;
-
-import engine.entity.ItemEntity;
-import game.entity.Player;
 import engine.gfx.Color;
 import engine.gfx.Screen;
-import engine.item.Item;
-import game.item.ResourceItem;
-import game.item.ToolItem;
-import engine.item.ToolType;
-import engine.item.resource.Resource;
+import engine.gfx.SpriteId;
 import engine.level.Level;
-import engine.sound.Sound;
+import engine.level.tile.Tile;
 
 class GrassTile extends Tile {
 	public function new(id:Int) {
@@ -52,49 +43,5 @@ class GrassTile extends Tile {
 		} else {
 			screen.renderSpriteColored(x * 16 + 8, y * 16 + 8, SpriteId.packAddress(Tile.terrainSheetIdx, (r ? 13 : 12) + (d ? 2 : 1) * 32), transitionColor, 0);
 		}
-	}
-
-	override public function tick(level:Level, xt:Int, yt:Int) {
-		if (random.nextInt(40) != 0) return;
-
-		var xn = xt;
-		var yn = yt;
-
-		if (random.nextBoolean())
-			xn += random.nextInt(2) * 2 - 1;
-		else
-			yn += random.nextInt(2) * 2 - 1;
-
-		if (level.getTile(xn, yn) == Tile.dirt) {
-			level.setTile(xn, yn, this, 0);
-		}
-	}
-
-	override public function interact(level:Level, xt:Int, yt:Int, player:Player, item:Item, attackDir:Int):Bool {
-		if (Std.isOfType(item, ToolItem)) {
-			var tool:ToolItem = cast(item, ToolItem);
-			if (tool.type == ToolType.shovel) {
-				if (player.payStamina(4 - tool.level)) {
-					level.setTile(xt, yt, Tile.dirt, 0);
-					Sound.monsterHurt.play();
-					if (random.nextInt(5) == 0) {
-						level.add(ItemEntity.create(new ResourceItem(Resource.seeds), xt * 16 + random.nextInt(10) + 3, yt * 16 + random.nextInt(10) + 3));
-						return true;
-					}
-				}
-			}
-			if (tool.type == ToolType.hoe) {
-				if (player.payStamina(4 - tool.level)) {
-					Sound.monsterHurt.play();
-					if (random.nextInt(5) == 0) {
-						level.add(ItemEntity.create(new ResourceItem(Resource.seeds), xt * 16 + random.nextInt(10) + 3, yt * 16 + random.nextInt(10) + 3));
-						return true;
-					}
-					level.setTile(xt, yt, Tile.farmland, 0);
-					return true;
-				}
-			}
-		}
-		return false;
 	}
 }

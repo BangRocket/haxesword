@@ -1,19 +1,10 @@
 package game.level.tile;
 
-import engine.gfx.SpriteId;
-import engine.level.tile.Tile;
-
-import engine.entity.ItemEntity;
-import game.entity.Player;
 import engine.gfx.Color;
 import engine.gfx.Screen;
-import engine.item.Item;
-import game.item.ResourceItem;
-import game.item.ToolItem;
-import engine.item.ToolType;
-import engine.item.resource.Resource;
+import engine.gfx.SpriteId;
 import engine.level.Level;
-import engine.sound.Sound;
+import engine.level.tile.Tile;
 
 class DirtTile extends Tile {
 	public function new(id:Int) {
@@ -26,27 +17,5 @@ class DirtTile extends Tile {
 		screen.renderSpriteColored(x * 16 + 8, y * 16 + 0, SpriteId.packAddress(Tile.terrainSheetIdx, 1), col, 0);
 		screen.renderSpriteColored(x * 16 + 0, y * 16 + 8, SpriteId.packAddress(Tile.terrainSheetIdx, 2), col, 0);
 		screen.renderSpriteColored(x * 16 + 8, y * 16 + 8, SpriteId.packAddress(Tile.terrainSheetIdx, 3), col, 0);
-	}
-
-	override public function interact(level:Level, xt:Int, yt:Int, player:Player, item:Item, attackDir:Int):Bool {
-		if (Std.isOfType(item, ToolItem)) {
-			var tool:ToolItem = cast(item, ToolItem);
-			if (tool.type == ToolType.shovel) {
-				if (player.payStamina(4 - tool.level)) {
-					level.setTile(xt, yt, Tile.hole, 0);
-					level.add(ItemEntity.create(new ResourceItem(Resource.dirt), xt * 16 + random.nextInt(10) + 3, yt * 16 + random.nextInt(10) + 3));
-					Sound.monsterHurt.play();
-					return true;
-				}
-			}
-			if (tool.type == ToolType.hoe) {
-				if (player.payStamina(4 - tool.level)) {
-					level.setTile(xt, yt, Tile.farmland, 0);
-					Sound.monsterHurt.play();
-					return true;
-				}
-			}
-		}
-		return false;
 	}
 }
