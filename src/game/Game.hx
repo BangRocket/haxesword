@@ -130,6 +130,14 @@ class Game extends Engine {
 			spriteRegistry.get("FURNITURE_ICON_WORKBENCH"),
 			spriteRegistry.get("FURNITURE_ICON_LANTERN")
 		];
+		Furniture.baseSpriteIds = [
+			spriteRegistry.defineSprite("FURNITURE_BASE_ANVIL",     "legacy_terrain", 0,  8),
+			spriteRegistry.defineSprite("FURNITURE_BASE_CHEST",     "legacy_terrain", 2,  8),
+			spriteRegistry.defineSprite("FURNITURE_BASE_OVEN",      "legacy_terrain", 4,  8),
+			spriteRegistry.defineSprite("FURNITURE_BASE_FURNACE",   "legacy_terrain", 6,  8),
+			spriteRegistry.defineSprite("FURNITURE_BASE_WORKBENCH", "legacy_terrain", 8,  8),
+			spriteRegistry.defineSprite("FURNITURE_BASE_LANTERN",   "legacy_terrain", 10, 8)
+		];
 		SmashParticle.spriteId = spriteRegistry.get("PARTICLE_SMASH");
 		Spark.spriteId = spriteRegistry.get("PARTICLE_SPARK");
 

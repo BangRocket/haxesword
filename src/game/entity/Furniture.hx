@@ -9,6 +9,7 @@ import game.item.PowerGloveItem;
 
 class Furniture extends Entity {
 	public static var iconSpriteIds:Array<SpriteId> = [];
+	public static var baseSpriteIds:Array<SpriteId> = [];
 
 	var pushTime:Int = 0;
 	var pushDir:Int = -1;
@@ -19,6 +20,10 @@ class Furniture extends Entity {
 
 	public function getIconSpriteId():SpriteId {
 		return (sprite >= 0 && sprite < iconSpriteIds.length) ? iconSpriteIds[sprite] : SpriteId.NONE;
+	}
+
+	public function getBaseSpriteId():SpriteId {
+		return (sprite >= 0 && sprite < baseSpriteIds.length) ? baseSpriteIds[sprite] : SpriteId.NONE;
 	}
 
 	public function new(name:String) {
@@ -46,10 +51,17 @@ class Furniture extends Entity {
 	}
 
 	override public function render(screen:Screen) {
-		screen.render(x - 8, y - 8 - 4, sprite * 2 + 8 * 32, col, 0);
-		screen.render(x - 0, y - 8 - 4, sprite * 2 + 8 * 32 + 1, col, 0);
-		screen.render(x - 8, y - 0 - 4, sprite * 2 + 8 * 32 + 32, col, 0);
-		screen.render(x - 0, y - 0 - 4, sprite * 2 + 8 * 32 + 33, col, 0);
+		var base = getBaseSpriteId();
+		var sheet = base.getSheetIndex();
+		var idx = base.getSpriteIndex();
+		var tl = base;
+		var tr = SpriteId.packAddress(sheet, idx + 1);
+		var bl = SpriteId.packAddress(sheet, idx + 32);
+		var br = SpriteId.packAddress(sheet, idx + 33);
+		screen.renderSpriteColored(x - 8, y - 8 - 4, tl, col, 0);
+		screen.renderSpriteColored(x - 0, y - 8 - 4, tr, col, 0);
+		screen.renderSpriteColored(x - 8, y - 0 - 4, bl, col, 0);
+		screen.renderSpriteColored(x - 0, y - 0 - 4, br, col, 0);
 	}
 
 	override public function blocks(e:Entity):Bool {
