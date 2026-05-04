@@ -1,67 +1,23 @@
 package game.screen;
 
-import engine.gfx.Color;
-import engine.gfx.Font;
-import engine.gfx.Screen;
 import engine.gfx.SpriteId;
-import engine.screen.Menu;
-import game.Game;
 
-class TitleMenu extends Menu {
+/**
+ * Mouse-driven debug title menu. Replaces the keyboard-arrow menu
+ * until proper UI chrome lands.
+ */
+class TitleMenu extends DebugMenu {
 	public static var titleLogoBaseId:SpriteId = SpriteId.NONE;
 
-	var selected = 0;
-	static var options = ["Start game", "Quit"];
-
 	public function new() {
-		super();
-	}
-
-	inline function get_game():Game return cast engine;
-
-	override public function tick() {
-		if (input.up.clicked) selected--;
-		if (input.down.clicked) selected++;
-
-		var len = options.length;
-		if (selected < 0) selected += len;
-		if (selected >= len) selected -= len;
-
-		if (input.attack.clicked || input.menu.clicked) {
-			if (selected == 0) {
-				get_game().setMenu(null);
-			} else if (selected == 1) {
-				hxd.System.exit();
-			}
-		}
-	}
-
-	override public function render(screen:Screen) {
-		screen.clear(0);
-
-		var h = 2;
-		var w = 13;
-		var titleColor = Color.get(0, 10, 131, 551);
-		var xo = Std.int((screen.w - w * 8) / 2);
-		var yo = 24;
-		var sheet = titleLogoBaseId.getSheetIndex();
-		var baseIdx = titleLogoBaseId.getSpriteIndex();
-		for (y in 0...h) {
-			for (x in 0...w) {
-				screen.renderSpriteColored(xo + x * 8, yo + y * 8, SpriteId.packAddress(sheet, baseIdx + x + y * 32), titleColor, 0);
-			}
-		}
-
-		for (i in 0...options.length) {
-			var msg = options[i];
-			var col = Color.get(0, 222, 222, 222);
-			if (i == selected) {
-				msg = "> " + msg + " <";
-				col = Color.get(0, 555, 555, 555);
-			}
-			Font.draw(msg, screen, Std.int((screen.w - msg.length * 8) / 2), (8 + i) * 8, col);
-		}
-
-		Font.draw("(Arrow keys, X and C)", screen, 0, screen.h - 8, Color.get(0, 111, 111, 111));
+		super("HAXECRAFT");
+		subtitle = "(debug ui — click a row)";
+		canEscape = false;
+		add(new DebugMenuItem("Start game", function() {
+			closeMenu();
+		}));
+		add(new DebugMenuItem("Quit", function() {
+			hxd.System.exit();
+		}));
 	}
 }

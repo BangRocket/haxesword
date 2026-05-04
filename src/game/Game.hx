@@ -536,7 +536,18 @@ class Game extends Engine {
 
 		if (!hxd.Window.getInstance().isFocused) renderFocusNagger();
 
+		renderCursor();
+
 		gpuRenderer.endFrame();
+	}
+
+	function renderCursor():Void {
+		// Software cursor overlay so menus and adventure share one mouse
+		// affordance (debug ui).
+		var col    = Color.get(-1, 555, 555, 555);
+		var shadow = Color.get(-1, 100, 100, 100);
+		Font.draw("+", screen, input.mouseX - 2, input.mouseY - 2, shadow);
+		Font.draw("+", screen, input.mouseX - 3, input.mouseY - 3, col);
 	}
 
 	function handleClick():Void {
