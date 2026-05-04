@@ -10,6 +10,7 @@ import engine.screen.Menu;
 import game.screen.TitleMenu;
 import hxd.Window;
 import strategy.world.AdventureMap;
+import strategy.world.MapTile.TerrainType;
 import strategy.world.StairLink;
 import strategy.world.World;
 
@@ -23,6 +24,9 @@ class Game extends Engine {
 
 	public var world:World;
 	public var activeMapIndex:Int = 0;
+
+	var debugOverlay:Bool = false;
+	var lastClickedTile:{ tx:Int, ty:Int, map:Int } = null;
 
 	public static function main() {
 		hxd.Res.initLocal();
@@ -64,15 +68,15 @@ class Game extends Engine {
 
 		// Visual variety: stamp a few non-grass tiles on each so the maps look distinct.
 		stampPond(surface, 8, 8, 4);
-		stampStripeOf(surface, Tile.sand, 0, 30, 40, 1);
-		stampPatch(surface, Tile.dirt, 25, 18, 5, 4);
+		stampPatch(surface, Sand,  Tile.sand, 0, 30, 40, 1, 150, true);
+		stampPatch(surface, Dirt,  Tile.dirt, 25, 18, 5, 4, 100, true);
 
-		stampStripeOf(deep, Tile.rock, 0, 0, 40, 4);
-		stampStripeOf(deep, Tile.rock, 0, 36, 40, 4);
-		stampPatch(deep, Tile.dirt, 18, 18, 6, 6);
+		stampPatch(deep, Rock, Tile.rock, 0, 0,  40, 4, 0, false);
+		stampPatch(deep, Rock, Tile.rock, 0, 36, 40, 4, 0, false);
+		stampPatch(deep, Dirt, Tile.dirt, 18, 18, 6, 6, 100, true);
 
-		stampPatch(sky, Tile.sand, 4, 4, 6, 6);
-		stampPatch(sky, Tile.sand, 28, 28, 6, 6);
+		stampPatch(sky, Sand, Tile.sand, 4,  4,  6, 6, 150, true);
+		stampPatch(sky, Sand, Tile.sand, 28, 28, 6, 6, 150, true);
 
 		// Coloring per map (uses the existing tile-render palette knobs).
 		sky.grassColor = 444;
@@ -89,21 +93,17 @@ class Game extends Engine {
 		activeMapIndex = 1; // start on surface
 	}
 
-	static function stampPatch(map:AdventureMap, tile:Tile, x:Int, y:Int, w:Int, h:Int):Void {
+	static function stampPatch(map:AdventureMap, terrain:TerrainType, renderTile:Tile, x:Int, y:Int, w:Int, h:Int, cost:Int, passable:Bool):Void {
 		for (yy in y...(y + h)) for (xx in x...(x + w)) {
-			if (map.inBounds(xx, yy)) map.setTile(xx, yy, tile, 0);
+			if (map.inBounds(xx, yy)) map.stamp(xx, yy, terrain, renderTile, cost, passable);
 		}
-	}
-
-	static function stampStripeOf(map:AdventureMap, tile:Tile, x:Int, y:Int, w:Int, h:Int):Void {
-		stampPatch(map, tile, x, y, w, h);
 	}
 
 	static function stampPond(map:AdventureMap, cx:Int, cy:Int, r:Int):Void {
 		for (yy in (cy - r)...(cy + r + 1)) for (xx in (cx - r)...(cx + r + 1)) {
 			var dx = xx - cx, dy = yy - cy;
 			if (dx * dx + dy * dy <= r * r && map.inBounds(xx, yy)) {
-				map.setTile(xx, yy, Tile.water, 0);
+				map.stamp(xx, yy, Water, Tile.water, 0, false);
 			}
 		}
 	}
@@ -133,8 +133,12 @@ class Game extends Engine {
 		}
 
 		if (input.debugInfo.clicked) {
-			var m = world.maps[activeMapIndex];
-			trace('[debug] activeMap=$activeMapIndex w=${m.w} h=${m.h} stairCount=${world.stairsByMap[activeMapIndex].length} totalStairs=${world.stairs.length}');
+			debugOverlay = !debugOverlay;
+		}
+
+		if (input.leftClick.clicked) {
+			var t = input.screenToTile(0, 0);
+			lastClickedTile = { tx: t.tx, ty: t.ty, map: activeMapIndex };
 		}
 
 		world.maps[activeMapIndex].tick();
@@ -148,6 +152,7 @@ class Game extends Engine {
 		} else {
 			world.maps[activeMapIndex].renderBackground(screen, 0, 0);
 			renderDebugBanner();
+			if (debugOverlay) renderDebugOverlay();
 		}
 
 		if (!hxd.Window.getInstance().isFocused) renderFocusNagger();
@@ -157,5 +162,51 @@ class Game extends Engine {
 
 	function renderDebugBanner():Void {
 		Font.draw('Map ${activeMapIndex + 1} / ${world.maps.length}   [Tab] cycle   [F1] debug', screen, 0, 0, Color.get(0, 555, 555, 555));
+	}
+
+	function renderDebugOverlay():Void {
+		var m = world.maps[activeMapIndex];
+		var t = input.screenToTile(0, 0);
+		var col = Color.get(0, 555, 555, 555);
+		var dim = Color.get(0, 333, 333, 333);
+
+		var lines = [
+			'mouse  ${input.mouseX}, ${input.mouseY}',
+			'tile   ${t.tx}, ${t.ty}',
+			'mods   ${input.shift ? "S" : "."} ${input.ctrl ? "C" : "."} ${input.alt ? "A" : "."}',
+			lastClickedTile == null
+				? 'last   none'
+				: 'last   ${lastClickedTile.tx}, ${lastClickedTile.ty} (m${lastClickedTile.map + 1})'
+		];
+
+		var hoverLine = 'hover  -';
+		if (m.inBounds(t.tx, t.ty)) {
+			var mt = m.mapTile(t.tx, t.ty);
+			hoverLine = 'hover  ${terrainName(mt.terrain)} cost ${mt.movementCost}${mt.passable ? "" : " IMPASSABLE"}';
+		}
+		lines.push(hoverLine);
+
+		var y = 12;
+		for (line in lines) {
+			Font.draw(line, screen, 2, y, col);
+			y += 8;
+		}
+	}
+
+	static function terrainName(t:strategy.world.MapTile.TerrainType):String {
+		return switch (t) {
+			case Grass: "Grass";
+			case Dirt:  "Dirt";
+			case Sand:  "Sand";
+			case Snow:  "Snow";
+			case Swamp: "Swamp";
+			case Rough: "Rough";
+			case Lava:  "Lava";
+			case Water: "Water";
+			case Road:  "Road";
+			case Rock:  "Rock";
+			case Wall:  "Wall";
+			default:    "?";
+		}
 	}
 }

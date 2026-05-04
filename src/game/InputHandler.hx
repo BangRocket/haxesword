@@ -6,30 +6,46 @@ import hxd.Key as HxdKey;
 class InputHandler {
 	public var keys:Array<InputKey> = [];
 
+	// Movement / confirm / cancel — kept across phases.
 	public var up:InputKey;
 	public var down:InputKey;
 	public var left:InputKey;
 	public var right:InputKey;
-	public var attack:InputKey;
-	public var menu:InputKey;
-	public var mouseAttack:InputKey;
-	public var mouseUse:InputKey;
-	public var hotbarLeft:InputKey;
-	public var hotbarRight:InputKey;
-	public var debugMap:InputKey;
-	public var debugInfo:InputKey;
+	public var attack:InputKey;       // confirm / select
+	public var menu:InputKey;         // cancel / open menu
 
-	public var mouseDir:Int = 0;
+	// Mouse buttons.
+	public var leftClick:InputKey;
+	public var rightClick:InputKey;
+	public var middleClick:InputKey;
 
-	public var hotbar:Array<InputKey>;
+	// Mouse position in 320x240 logical screen space.
+	public var mouseX:Int = 0;
+	public var mouseY:Int = 0;
+	public var mouseDX:Int = 0;
+	public var mouseDY:Int = 0;
+	public var wheelDelta:Int = 0;     // wired up later when we need zoom/scroll
 
-	var pad:hxd.Pad;
-	var padConnected:Bool = false;
-	var prevPadHotbarLeft:Bool = false;
-	var prevPadHotbarRight:Bool = false;
-	var prevPadAttack:Bool = false;
-	var prevPadMenu:Bool = false;
-	var prevPadUse:Bool = false;
+	// Modifiers — pure boolean state, no Key wrapper.
+	public var shift:Bool = false;
+	public var ctrl:Bool = false;
+	public var alt:Bool = false;
+
+	// Strategy hotkeys.
+	public var endTurn:InputKey;       // Enter
+	public var nextHero:InputKey;      // H
+	public var sleepHero:InputKey;     // Z
+	public var kingdomOverview:InputKey; // K
+	public var townScreen:InputKey;    // T
+	public var save:InputKey;          // F5
+	public var load:InputKey;          // F9
+
+	// Debug.
+	public var debugMap:InputKey;      // Tab — cycle visible map
+	public var debugInfo:InputKey;     // F1 — toggle debug overlay
+
+	// Hover state, set externally each tick by the active mode.
+	public var hover:Hoverable;
 
 	public function new() {
 		up = new InputKey(this);
@@ -38,102 +54,85 @@ class InputHandler {
 		right = new InputKey(this);
 		attack = new InputKey(this);
 		menu = new InputKey(this);
-		mouseAttack = new InputKey(this);
-		mouseUse = new InputKey(this);
-		hotbarLeft = new InputKey(this);
-		hotbarRight = new InputKey(this);
+		leftClick = new InputKey(this);
+		rightClick = new InputKey(this);
+		middleClick = new InputKey(this);
+		endTurn = new InputKey(this);
+		nextHero = new InputKey(this);
+		sleepHero = new InputKey(this);
+		kingdomOverview = new InputKey(this);
+		townScreen = new InputKey(this);
+		save = new InputKey(this);
+		load = new InputKey(this);
 		debugMap = new InputKey(this);
 		debugInfo = new InputKey(this);
-		hotbar = [];
-		for (i in 0...8) hotbar.push(new InputKey(this));
-
-		// Auto-detect gamepads
-		hxd.Pad.wait(function(p) {
-			pad = p;
-			padConnected = true;
-			pad.onDisconnect = function() {
-				padConnected = false;
-			};
-		});
 	}
 
 	public function releaseAll() {
-		for (i in 0...keys.length) {
-			keys[i].releaseForFocusLoss();
-		}
+		for (i in 0...keys.length) keys[i].releaseForFocusLoss();
+		wheelDelta = 0;
+		mouseDX = 0;
+		mouseDY = 0;
 	}
 
 	public function tick() {
-		for (i in 0...keys.length) {
-			keys[i].tick();
-		}
+		for (i in 0...keys.length) keys[i].tick();
+		// Wheel resets every tick — accumulates between ticks if/when wired.
+		wheelDelta = 0;
 	}
 
 	public function updateKeys() {
 		var window = hxd.Window.getInstance();
-		var mx = window.mouseX * Engine.WIDTH / window.width;
-		var my = window.mouseY * Engine.HEIGHT / window.height;
-		var cx = Engine.WIDTH / 2;
-		var cy = (Engine.HEIGHT - 8) / 2;
-		var dx = mx - cx;
-		var dy = my - cy;
-		if (Math.abs(dx) > Math.abs(dy)) {
-			mouseDir = dx > 0 ? 3 : 2;
-		} else {
-			mouseDir = dy > 0 ? 0 : 1;
-		}
 
-		// Keyboard input
-		var kUp = HxdKey.isDown(HxdKey.NUMPAD_8) || HxdKey.isDown(HxdKey.W) || HxdKey.isDown(HxdKey.UP);
-		var kDown = HxdKey.isDown(HxdKey.NUMPAD_2) || HxdKey.isDown(HxdKey.S) || HxdKey.isDown(HxdKey.DOWN);
-		var kLeft = HxdKey.isDown(HxdKey.NUMPAD_4) || HxdKey.isDown(HxdKey.A) || HxdKey.isDown(HxdKey.LEFT);
-		var kRight = HxdKey.isDown(HxdKey.NUMPAD_6) || HxdKey.isDown(HxdKey.D) || HxdKey.isDown(HxdKey.RIGHT);
-		var kMenu = HxdKey.isDown(HxdKey.ALT) || HxdKey.isDown(HxdKey.ENTER) || HxdKey.isDown(HxdKey.X);
-		var kAttack = HxdKey.isDown(HxdKey.SPACE) || HxdKey.isDown(HxdKey.CTRL) || HxdKey.isDown(HxdKey.NUMPAD_0) || HxdKey.isDown(HxdKey.INSERT) || HxdKey.isDown(HxdKey.C);
+		// Mouse position in 320x240 logical space.
+		var newMx = Std.int(window.mouseX * Engine.WIDTH / window.width);
+		var newMy = Std.int(window.mouseY * Engine.HEIGHT / window.height);
+		mouseDX = newMx - mouseX;
+		mouseDY = newMy - mouseY;
+		mouseX = newMx;
+		mouseY = newMy;
 
-		// Gamepad input (OR with keyboard)
-		var pUp = kUp, pDown = kDown, pLeft = kLeft, pRight = kRight;
-		var pAttack = kAttack, pMenu = kMenu;
-		var pMouseAttack = HxdKey.isDown(HxdKey.MOUSE_LEFT);
-		var pMouseUse = HxdKey.isDown(HxdKey.MOUSE_RIGHT);
-		var pHotbarLeft = false;
-		var pHotbarRight = false;
+		// Modifiers.
+		shift = HxdKey.isDown(HxdKey.SHIFT);
+		ctrl  = HxdKey.isDown(HxdKey.CTRL);
+		alt   = HxdKey.isDown(HxdKey.ALT);
 
-		if (padConnected && pad != null && pad.connected) {
-			var cfg = pad.config;
+		// Movement / confirm / cancel.
+		up.toggle(HxdKey.isDown(HxdKey.W) || HxdKey.isDown(HxdKey.UP) || HxdKey.isDown(HxdKey.NUMPAD_8));
+		down.toggle(HxdKey.isDown(HxdKey.S) || HxdKey.isDown(HxdKey.DOWN) || HxdKey.isDown(HxdKey.NUMPAD_2));
+		left.toggle(HxdKey.isDown(HxdKey.A) || HxdKey.isDown(HxdKey.LEFT) || HxdKey.isDown(HxdKey.NUMPAD_4));
+		right.toggle(HxdKey.isDown(HxdKey.D) || HxdKey.isDown(HxdKey.RIGHT) || HxdKey.isDown(HxdKey.NUMPAD_6));
+		attack.toggle(HxdKey.isDown(HxdKey.X) || HxdKey.isDown(HxdKey.SPACE));
+		menu.toggle(HxdKey.isDown(HxdKey.ESCAPE) || HxdKey.isDown(HxdKey.C));
 
-			// Movement: left analog stick or D-pad
-			var lx = pad.xAxis;
-			var ly = pad.yAxis;
-			pUp = kUp || (ly < -0.5) || pad.isDown(cfg.dpadUp);
-			pDown = kDown || (ly > 0.5) || pad.isDown(cfg.dpadDown);
-			pLeft = kLeft || (lx < -0.5) || pad.isDown(cfg.dpadLeft);
-			pRight = kRight || (lx > 0.5) || pad.isDown(cfg.dpadRight);
+		// Mouse buttons.
+		leftClick.toggle(HxdKey.isDown(HxdKey.MOUSE_LEFT));
+		rightClick.toggle(HxdKey.isDown(HxdKey.MOUSE_RIGHT));
+		middleClick.toggle(HxdKey.isDown(HxdKey.MOUSE_MIDDLE));
 
-			// A/X = attack, B/Y = use/menu, Start = menu
-			// These use the player's current facing direction (no mouseDir override)
-			pAttack = kAttack || pad.isDown(cfg.A) || pad.isDown(cfg.X);
-			pMenu = kMenu || pad.isDown(cfg.B) || pad.isDown(cfg.Y) || pad.isDown(cfg.start);
+		// Strategy hotkeys.
+		endTurn.toggle(HxdKey.isDown(HxdKey.ENTER));
+		nextHero.toggle(HxdKey.isDown(HxdKey.H));
+		sleepHero.toggle(HxdKey.isDown(HxdKey.Z));
+		kingdomOverview.toggle(HxdKey.isDown(HxdKey.K));
+		townScreen.toggle(HxdKey.isDown(HxdKey.T));
+		save.toggle(HxdKey.isDown(HxdKey.F5));
+		load.toggle(HxdKey.isDown(HxdKey.F9));
 
-			// LB/RB for hotbar cycling (use pressed edges)
-			pHotbarLeft = pad.isPressed(cfg.LB);
-			pHotbarRight = pad.isPressed(cfg.RB);
-		}
-
-		up.toggle(pUp);
-		down.toggle(pDown);
-		left.toggle(pLeft);
-		right.toggle(pRight);
-		menu.toggle(pMenu);
-		attack.toggle(pAttack);
-		mouseAttack.toggle(pMouseAttack);
-		mouseUse.toggle(pMouseUse);
-		hotbarLeft.toggle(pHotbarLeft);
-		hotbarRight.toggle(pHotbarRight);
+		// Debug.
 		debugMap.toggle(HxdKey.isDown(HxdKey.TAB));
 		debugInfo.toggle(HxdKey.isDown(HxdKey.F1));
+	}
 
-		for (i in 0...8) hotbar[i].toggle(HxdKey.isDown(HxdKey.NUMPAD_1 + i) || HxdKey.isDown(HxdKey.NUMBER_1 + i));
+	/**
+	 * Convert the current mouseX/mouseY into a (tx, ty) tile coordinate given
+	 * the active camera offset and tile size in logical pixels. Caller is
+	 * responsible for bounds-checking against its current map.
+	 */
+	public function screenToTile(camX:Int, camY:Int, tileSize:Int = 16):{tx:Int, ty:Int} {
+		var tx = Math.floor((mouseX + camX) / tileSize);
+		var ty = Math.floor((mouseY + camY) / tileSize);
+		return { tx: tx, ty: ty };
 	}
 }
 
@@ -153,16 +152,12 @@ class InputKey {
 
 	public function toggle(pressed:Bool) {
 		if (ignoreUntilRelease) {
-			if (!pressed) {
-				ignoreUntilRelease = false;
-			}
+			if (!pressed) ignoreUntilRelease = false;
 			return;
 		}
 		if (pressed != down) {
 			down = pressed;
-			if (pressed) {
-				presses++;
-			}
+			if (pressed) presses++;
 		}
 	}
 
