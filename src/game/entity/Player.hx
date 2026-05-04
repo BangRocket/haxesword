@@ -297,7 +297,7 @@ class Player extends Mob {
 				flip1 = 1;
 			}
 			flip2 = flip1;
-			xt += 4 + (Std.int(walkDist >> 3) % 3) * 2;
+			xt += 4 + (Std.int(walkDist >> 3) % 2) * 2;
 		}
 
 		var xo = x - 8;
