@@ -16,6 +16,8 @@ class InputHandler {
 	public var mouseUse:InputKey;
 	public var hotbarLeft:InputKey;
 	public var hotbarRight:InputKey;
+	public var debugMap:InputKey;
+	public var debugInfo:InputKey;
 
 	public var mouseDir:Int = 0;
 
@@ -40,6 +42,8 @@ class InputHandler {
 		mouseUse = new InputKey(this);
 		hotbarLeft = new InputKey(this);
 		hotbarRight = new InputKey(this);
+		debugMap = new InputKey(this);
+		debugInfo = new InputKey(this);
 		hotbar = [];
 		for (i in 0...8) hotbar.push(new InputKey(this));
 
@@ -84,7 +88,7 @@ class InputHandler {
 		var kDown = HxdKey.isDown(HxdKey.NUMPAD_2) || HxdKey.isDown(HxdKey.S) || HxdKey.isDown(HxdKey.DOWN);
 		var kLeft = HxdKey.isDown(HxdKey.NUMPAD_4) || HxdKey.isDown(HxdKey.A) || HxdKey.isDown(HxdKey.LEFT);
 		var kRight = HxdKey.isDown(HxdKey.NUMPAD_6) || HxdKey.isDown(HxdKey.D) || HxdKey.isDown(HxdKey.RIGHT);
-		var kMenu = HxdKey.isDown(HxdKey.TAB) || HxdKey.isDown(HxdKey.ALT) || HxdKey.isDown(HxdKey.ENTER) || HxdKey.isDown(HxdKey.X);
+		var kMenu = HxdKey.isDown(HxdKey.ALT) || HxdKey.isDown(HxdKey.ENTER) || HxdKey.isDown(HxdKey.X);
 		var kAttack = HxdKey.isDown(HxdKey.SPACE) || HxdKey.isDown(HxdKey.CTRL) || HxdKey.isDown(HxdKey.NUMPAD_0) || HxdKey.isDown(HxdKey.INSERT) || HxdKey.isDown(HxdKey.C);
 
 		// Gamepad input (OR with keyboard)
@@ -126,6 +130,8 @@ class InputHandler {
 		mouseUse.toggle(pMouseUse);
 		hotbarLeft.toggle(pHotbarLeft);
 		hotbarRight.toggle(pHotbarRight);
+		debugMap.toggle(HxdKey.isDown(HxdKey.TAB));
+		debugInfo.toggle(HxdKey.isDown(HxdKey.F1));
 
 		for (i in 0...8) hotbar[i].toggle(HxdKey.isDown(HxdKey.NUMPAD_1 + i) || HxdKey.isDown(HxdKey.NUMBER_1 + i));
 	}
