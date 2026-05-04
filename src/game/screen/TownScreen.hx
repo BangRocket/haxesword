@@ -69,9 +69,9 @@ class TownScreen extends Menu {
 	}
 
 	function addToHeroArmy(c):Void {
-		// Stack with same creature already in army?
+		// Compare by creature.id so post-save-load merges still work.
 		for (s in hero.army.stacks) {
-			if (s.creature == c) { s.count++; return; }
+			if (s.creature.id == c.id) { s.count++; return; }
 		}
 		hero.army.stacks.push(new CreatureStack(c, 1));
 	}

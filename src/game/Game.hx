@@ -64,6 +64,7 @@ class Game extends Engine {
 	var activeCombatStack:WanderingStack;
 	var activeCombatMapIdx:Int = -1;
 	var lastCombatLog:String = "";
+	var gameWinner:Player = null;
 
 	var debugOverlay:Bool = false;
 	var fogEnabled:Bool = true;
@@ -248,6 +249,10 @@ class Game extends Engine {
 		input.updateKeys();
 		input.tick();
 
+		if (gameWinner != null) {
+			return;
+		}
+
 		if (battle != null) {
 			tickBattle();
 			return;
@@ -369,6 +374,28 @@ class Game extends Engine {
 		activeCombatMapIdx = attackerHero.mapIdx;
 	}
 
+	function checkLevelUp(h:Hero):Void {
+		while (h.experience >= h.level * 1000) {
+			h.experience -= h.level * 1000;
+			h.level++;
+			switch (h.level % 4) {
+				case 0: h.attack++;
+				case 1: h.defense++;
+				case 2: h.spellPower++;
+				case 3: h.knowledge++;
+			}
+		}
+	}
+
+	function checkWinCondition():Void {
+		if (gameWinner != null) return;
+		var alive = [];
+		for (p in gameState.players) {
+			if (p.heroes.length > 0 || p.ownedTowns.length > 0) alive.push(p);
+		}
+		if (alive.length == 1) gameWinner = alive[0];
+	}
+
 	function applyCombatResult(result:CombatResult):Void {
 		var map = world.maps[activeCombatMapIdx];
 		// Always sync surviving armies back to their owners.
@@ -386,10 +413,13 @@ class Game extends Engine {
 			}
 			lastCombatLog = '${activeCombatHero.name} wins! +${result.attackerXp} XP. Survivors: ${stackSummary(result.attackerSurvivors)}';
 			activeCombatHero.experience += result.attackerXp;
+			var preLevel = activeCombatHero.level;
+			checkLevelUp(activeCombatHero);
+			if (activeCombatHero.level > preLevel) lastCombatLog += '  LVL UP! lvl ${activeCombatHero.level}';
 			// Hero with empty army is a corner case (Phase 13 sends them to tavern).
 			if (result.attackerSurvivors.stacks.length == 0) {
 				removeHeroFromMap(activeCombatHero, map);
-				lastCombatLog += " (army empty — hero retreats)";
+				lastCombatLog += " (army empty - hero retreats)";
 			}
 		} else {
 			// Hero defeated: remove from map.
@@ -411,6 +441,11 @@ class Game extends Engine {
 				break;
 			}
 		}
+		// Also remove from owning player's hero list so win condition fires.
+		var owner = playerById(h.owner);
+		if (owner != null) owner.heroes.remove(h);
+		heroMovers.remove(h);
+		checkWinCondition();
 	}
 
 	static function stackSummary(army:Army):String {
@@ -457,15 +492,19 @@ class Game extends Engine {
 			battle.render(screen);
 		} else if (menu != null) {
 			menu.render(screen);
+		} else if (gameWinner != null) {
+			screen.clear(0xFF101418);
+			renderEndScreen();
 		} else {
 			updateCamera();
 			world.maps[activeMapIndex].renderBackground(screen, camX, camY);
 			renderPathPreview();
 			renderMapObjects();
 			renderFog();
-			if (activeMapIndex == hero.mapIdx) hero.render(screen, camX, camY);
+			if (hero != null && activeMapIndex == hero.mapIdx) hero.render(screen, camX, camY);
 			renderDebugBanner();
 			renderHeroHud();
+			renderHoverTooltip();
 			if (debugOverlay) renderDebugOverlay();
 		}
 
@@ -601,6 +640,63 @@ class Game extends Engine {
 			var col = step.cumulativeCost <= hero.movementRemaining ? reachableCol : blockedCol;
 			Font.draw(".", screen, step.x * 16 + 4 - camX, step.y * 16 + 4 - camY, col);
 		}
+	}
+
+	function renderHoverTooltip():Void {
+		var t = input.screenToTile(camX, camY);
+		var m = world.maps[activeMapIndex];
+		if (!m.inBounds(t.tx, t.ty)) return;
+		var fog = gameState.players[0].fogByMap[activeMapIndex];
+		if (fogEnabled && fog != null && fog.get(t.tx, t.ty) == Fog.UNSEEN) return;
+		var tile = m.mapTile(t.tx, t.ty);
+		if (tile.objectId <= 0) return;
+		var o = m.objects[tile.objectId];
+		if (o == null) return;
+		var label = describeObject(o);
+		if (label == null) return;
+		var col = Color.get(0, 555, 555, 555);
+		var x = input.mouseX + 6;
+		var y = input.mouseY - 8;
+		if (y < 0) y = input.mouseY + 8;
+		if (x + label.length * 8 > screen.w) x = screen.w - label.length * 8;
+		Font.draw(label, screen, x, y, col);
+	}
+
+	static function describeObject(o:strategy.world.MapObject):String {
+		if (Std.isOfType(o, ResourcePile)) {
+			var p:ResourcePile = cast o;
+			return '${p.amount} ${p.kind.shortName()}';
+		}
+		if (Std.isOfType(o, Mine)) {
+			var m:Mine = cast o;
+			var ownerStr = m.owner < 0 ? "neutral" : (m.owner == 0 ? "yours" : "rival");
+			return '${m.kind.shortName()} mine (+${m.dailyYield}/day, $ownerStr)';
+		}
+		if (Std.isOfType(o, Town)) {
+			var t:Town = cast o;
+			var ownerStr = t.owner < 0 ? "neutral" : (t.owner == 0 ? "yours" : "rival");
+			return '${t.name} ($ownerStr)';
+		}
+		if (Std.isOfType(o, WanderingStack)) {
+			var s:WanderingStack = cast o;
+			if (s.army.stacks.length == 0) return "empty stack";
+			var first = s.army.stacks[0];
+			return '${first.count} ${first.creature.name}';
+		}
+		if (Std.isOfType(o, Hero)) {
+			var h:Hero = cast o;
+			return '${h.name} lvl ${h.level}';
+		}
+		return null;
+	}
+
+	function renderEndScreen():Void {
+		var col = Color.get(0, 552, 552, 552);
+		var msg = (gameWinner.id == 0) ? "VICTORY!" : "DEFEAT...";
+		var x = Std.int((screen.w - msg.length * 8) / 2);
+		var y = Std.int(screen.h / 2 - 4);
+		Font.draw(msg, screen, x, y, col);
+		Font.draw('${gameWinner.name} controls the realm', screen, Std.int((screen.w - 31 * 8) / 2), y + 12, col);
 	}
 
 	function renderDebugOverlay():Void {
