@@ -3,16 +3,23 @@ package game.entity;
 import engine.entity.Entity;
 
 import engine.gfx.Screen;
+import engine.gfx.SpriteId;
 import game.item.FurnitureItem;
 import game.item.PowerGloveItem;
 
 class Furniture extends Entity {
+	public static var iconSpriteIds:Array<SpriteId> = [];
+
 	var pushTime:Int = 0;
 	var pushDir:Int = -1;
 	public var col:Int;
 	public var sprite:Int;
 	public var name:String;
 	var shouldTake:Player;
+
+	public function getIconSpriteId():SpriteId {
+		return (sprite >= 0 && sprite < iconSpriteIds.length) ? iconSpriteIds[sprite] : SpriteId.NONE;
+	}
 
 	public function new(name:String) {
 		super();

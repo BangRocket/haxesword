@@ -8,8 +8,11 @@ import game.entity.Player;
 import engine.gfx.Color;
 import engine.gfx.Font;
 import engine.gfx.Screen;
+import engine.gfx.SpriteId;
 
 class PowerGloveItem extends Item {
+	public static var spriteId:SpriteId = SpriteId.NONE;
+
 	override public function getColor():Int {
 		return Color.get(-1, 100, 320, 430);
 	}
@@ -18,12 +21,16 @@ class PowerGloveItem extends Item {
 		return 7 + 4 * 32;
 	}
 
+	override public function getSpriteId():SpriteId {
+		return spriteId;
+	}
+
 	override public function renderIcon(screen:Screen, x:Int, y:Int) {
-		screen.render(x, y, getSprite(), getColor(), 0);
+		screen.renderSpriteColored(x, y, spriteId, getColor(), 0);
 	}
 
 	override public function renderInventory(screen:Screen, x:Int, y:Int) {
-		screen.render(x, y, getSprite(), getColor(), 0);
+		screen.renderSpriteColored(x, y, spriteId, getColor(), 0);
 		Font.draw(getName(), screen, x + 8, y, Color.get(-1, 555, 555, 555));
 	}
 

@@ -7,9 +7,12 @@ import engine.gfx.Font;
 import engine.gfx.Screen;
 import engine.gfx.SpriteRegistry;
 import engine.gfx.SpriteSheet;
+import engine.item.ToolType;
 import engine.level.Level;
 import engine.level.tile.Tile;
 import engine.item.resource.Resource;
+import game.entity.Furniture;
+import game.item.PowerGloveItem;
 import engine.screen.Menu;
 import game.entity.Player;
 import game.crafting.Crafting;
@@ -115,6 +118,16 @@ class Game extends Engine {
 		activeItemCornerId = spriteRegistry.get("ACTIVE_ITEM_CORNER");
 
 		Resource.bindSprites(spriteRegistry);
+		ToolType.bindSprites(spriteRegistry);
+		PowerGloveItem.spriteId = spriteRegistry.get("ITEM_POWER_GLOVE");
+		Furniture.iconSpriteIds = [
+			spriteRegistry.get("FURNITURE_ICON_ANVIL"),
+			spriteRegistry.get("FURNITURE_ICON_CHEST"),
+			spriteRegistry.get("FURNITURE_ICON_OVEN"),
+			spriteRegistry.get("FURNITURE_ICON_FURNACE"),
+			spriteRegistry.get("FURNITURE_ICON_WORKBENCH"),
+			spriteRegistry.get("FURNITURE_ICON_LANTERN")
+		];
 
 		resetGame();
 		setMenu(new TitleMenu());

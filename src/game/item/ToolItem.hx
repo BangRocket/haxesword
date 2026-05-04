@@ -8,6 +8,7 @@ import engine.entity.ItemEntity;
 import engine.gfx.Color;
 import engine.gfx.Font;
 import engine.gfx.Screen;
+import engine.gfx.SpriteId;
 
 class ToolItem extends Item {
 	var random = new engine.utils.Random();
@@ -42,12 +43,16 @@ class ToolItem extends Item {
 		return type.sprite + 5 * 32;
 	}
 
+	override public function getSpriteId():SpriteId {
+		return type.spriteId;
+	}
+
 	override public function renderIcon(screen:Screen, x:Int, y:Int) {
-		screen.render(x, y, getSprite(), getColor(), 0);
+		screen.renderSpriteColored(x, y, type.spriteId, getColor(), 0);
 	}
 
 	override public function renderInventory(screen:Screen, x:Int, y:Int) {
-		screen.render(x, y, getSprite(), getColor(), 0);
+		screen.renderSpriteColored(x, y, type.spriteId, getColor(), 0);
 		Font.draw(getName(), screen, x + 8, y, Color.get(-1, 555, 555, 555));
 	}
 

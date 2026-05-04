@@ -8,6 +8,7 @@ import game.entity.Player;
 import engine.gfx.Color;
 import engine.gfx.Font;
 import engine.gfx.Screen;
+import engine.gfx.SpriteId;
 import engine.level.Level;
 import engine.level.tile.Tile;
 
@@ -28,12 +29,16 @@ class FurnitureItem extends Item {
 		return furniture.sprite + 10 * 32;
 	}
 
+	override public function getSpriteId():SpriteId {
+		return furniture.getIconSpriteId();
+	}
+
 	override public function renderIcon(screen:Screen, x:Int, y:Int) {
-		screen.render(x, y, getSprite(), getColor(), 0);
+		screen.renderSpriteColored(x, y, furniture.getIconSpriteId(), furniture.col, 0);
 	}
 
 	override public function renderInventory(screen:Screen, x:Int, y:Int) {
-		screen.render(x, y, getSprite(), getColor(), 0);
+		screen.renderSpriteColored(x, y, furniture.getIconSpriteId(), furniture.col, 0);
 		Font.draw(furniture.name, screen, x + 8, y, Color.get(-1, 555, 555, 555));
 	}
 

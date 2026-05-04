@@ -29,6 +29,21 @@
     "RESOURCE_GLASS":         { "sheet": "items_8", "col": 12, "row": 0 },
     "RESOURCE_CLOTH":         { "sheet": "items_8", "col": 1,  "row": 0 },
     "RESOURCE_CLOUD":         { "sheet": "items_8", "col": 2,  "row": 0 },
-    "RESOURCE_GEM":           { "sheet": "items_8", "col": 13, "row": 0 }
+    "RESOURCE_GEM":           { "sheet": "items_8", "col": 13, "row": 0 },
+
+    "ITEM_POWER_GLOVE":       { "sheet": "items_8", "col": 7,  "row": 0 },
+
+    "TOOL_SHOVEL":            { "sheet": "items_8", "col": 0,  "row": 1 },
+    "TOOL_HOE":               { "sheet": "items_8", "col": 1,  "row": 1 },
+    "TOOL_SWORD":             { "sheet": "items_8", "col": 2,  "row": 1 },
+    "TOOL_PICKAXE":           { "sheet": "items_8", "col": 3,  "row": 1 },
+    "TOOL_AXE":               { "sheet": "items_8", "col": 4,  "row": 1 },
+
+    "FURNITURE_ICON_ANVIL":     { "sheet": "items_8", "col": 0, "row": 6 },
+    "FURNITURE_ICON_CHEST":     { "sheet": "items_8", "col": 1, "row": 6 },
+    "FURNITURE_ICON_OVEN":      { "sheet": "items_8", "col": 2, "row": 6 },
+    "FURNITURE_ICON_FURNACE":   { "sheet": "items_8", "col": 3, "row": 6 },
+    "FURNITURE_ICON_WORKBENCH": { "sheet": "items_8", "col": 4, "row": 6 },
+    "FURNITURE_ICON_LANTERN":   { "sheet": "items_8", "col": 5, "row": 6 }
   }
 }
