@@ -18,6 +18,10 @@ class BattleScene {
 	public var initiative:Initiative;
 	public var phase:BattlePhase;
 	public var activeOverlay:CellOverlay;
+	// Phase 15: when both sides are AI the scene plays out automatically
+	// and the engine auto-dismisses the result screen.
+	public var isAttackerAI:Bool = false;
+	public var isDefenderAI:Bool = true;
 	public var hoverCell:Cell = {x: -1, y: -1};
 	public var animTimer:Int = 0;
 	public var aiDelay:Int = 0;
@@ -59,7 +63,10 @@ class BattleScene {
 		}
 	}
 
-	public inline function isAI(u:BattleUnit):Bool return u.side == Defender;
+	public inline function isAI(u:BattleUnit):Bool {
+		return u.side == Attacker ? isAttackerAI : isDefenderAI;
+	}
+	public inline function bothSidesAI():Bool return isAttackerAI && isDefenderAI;
 
 	public function tick():Void {
 		switch (phase) {

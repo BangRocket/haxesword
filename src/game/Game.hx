@@ -12,6 +12,7 @@ import game.screen.TitleMenu;
 import game.screen.TownScreen;
 import hxd.Key as HxdKey;
 import hxd.Window;
+import strategy.ai.StrategyAI;
 import strategy.army.Army;
 import strategy.army.CreatureStack;
 import strategy.army.Creatures;
@@ -53,6 +54,8 @@ class Game extends Engine {
 	public var activeMapIndex:Int = 0;
 	public var hero:Hero;
 	public var heroMover:HeroMovementController;
+	public var heroMovers:Map<Hero, HeroMovementController> = new Map();
+	var aiTurnPlanned:Bool = false;
 
 	public var battle:BattleScene;
 	// Combat context: who initiated, against what stack, on what map. Used
@@ -188,11 +191,31 @@ class Game extends Engine {
 		human.heroes.push(hero);
 		hero.owner = human.id;
 
+		// Phase 15 demo: an AI hero on the deep map with a small army.
+		var aiHero = new Hero("Brigand", 5, 5);
+		aiHero.mapIdx = 2;
+		aiHero.owner = ai.id;
+		aiHero.army = new Army([
+			new CreatureStack(Creatures.GOBLIN, 30),
+			new CreatureStack(Creatures.WOLF, 5),
+		]);
+		deep.addObject(aiHero);
+		ai.heroes.push(aiHero);
+
+		// Place a goblin stack and a gold mine on the deep map for the AI to chase.
+		deep.addObject(new WanderingStack(15, 15, new Army([
+			new CreatureStack(Creatures.GOBLIN, 20),
+		])));
+		deep.addObject(new Mine(30, 5, Gold, 500));
+
 		gameState = new GameState(w, [human, ai], human.id);
 		human.initFog(w);
 		ai.initFog(w);
 		human.applyVision();
+		ai.applyVision();
 		heroMover = new HeroMovementController(hero, w, human);
+		heroMovers.set(hero, heroMover);
+		heroMovers.set(aiHero, new HeroMovementController(aiHero, w, ai));
 	}
 
 	static function stampPatch(map:AdventureMap, terrain:TerrainType, renderTile:Tile, x:Int, y:Int, w:Int, h:Int, cost:Int, passable:Bool):Void {
@@ -247,12 +270,14 @@ class Game extends Engine {
 		}
 
 		var phase = gameState.turnController.phase;
+		var humanId = gameState.turnController.humanPlayerId;
 		var humansTurn = switch (phase) {
-			case PlayerTurn(id): id == gameState.turnController.humanPlayerId;
+			case PlayerTurn(id): id == humanId;
 			case _: false;
 		};
 
 		if (humansTurn) {
+			aiTurnPlanned = false;
 			if (input.leftClick.clicked) {
 				handleClick();
 			}
@@ -263,26 +288,66 @@ class Game extends Engine {
 			if (input.endTurn.clicked) {
 				gameState.turnController.endTurn();
 			}
+		} else {
+			// Phase 15: plan once at the start of an AI turn.
+			switch (phase) {
+				case PlayerTurn(id):
+					if (!aiTurnPlanned && id != humanId) {
+						var aiPlayer = playerById(id);
+						if (aiPlayer != null) {
+							aiPlayer.applyVision();
+							for (h in aiPlayer.heroes) StrategyAI.planHero(h, aiPlayer, world);
+						}
+						aiTurnPlanned = true;
+					}
+				default:
+			}
 		}
 
 		gameState.turnController.tick();
-		heroMover.tick();
-		// Re-reveal continuously as the hero walks.
+		// Tick all heroes' movement controllers.
+		for (h in heroMovers.keys()) heroMovers.get(h).tick();
+		// Vision: human always reveals; the active AI was already revealed at plan time.
 		gameState.players[0].applyVision();
 		world.maps[activeMapIndex].tick();
 
-		// Phase 11: hero arrived at a tile blocked by a wandering stack.
-		if (heroMover.pendingCombatStack != null) {
-			var stack = heroMover.pendingCombatStack;
-			heroMover.pendingCombatStack = null;
-			launchCombat(hero, stack);
+		// Process pending combat / town interactions for any hero that halted.
+		for (h in heroMovers.keys()) {
+			var mover = heroMovers.get(h);
+			if (mover.pendingCombatStack != null) {
+				var stack = mover.pendingCombatStack;
+				mover.pendingCombatStack = null;
+				launchCombat(h, stack);
+				return; // battle takes over until resolved
+			}
+			if (mover.pendingTownVisit != null) {
+				var town = mover.pendingTownVisit;
+				mover.pendingTownVisit = null;
+				if (h == hero) openTownScreen(town);
+			}
 		}
-		// Phase 13: hero halted adjacent to (and captured) a town.
-		if (heroMover.pendingTownVisit != null) {
-			var town = heroMover.pendingTownVisit;
-			heroMover.pendingTownVisit = null;
-			openTownScreen(town);
+
+		// AI turn: end the turn once all AI heroes have stopped moving.
+		switch (phase) {
+			case PlayerTurn(id) if (id != humanId):
+				var allDone = true;
+				var aiPlayer = playerById(id);
+				if (aiPlayer != null) {
+					for (h in aiPlayer.heroes) {
+						if (h.committedPath != null) { allDone = false; break; }
+					}
+					if (allDone && aiTurnPlanned) {
+						gameState.turnController.endTurn();
+						aiTurnPlanned = false;
+					}
+				}
+			default:
 		}
+	}
+
+	function playerById(id:Int):Player {
+		for (p in gameState.players) if (p.id == id) return p;
+		return null;
 	}
 
 	function openTownScreen(town:Town):Void {
@@ -295,6 +360,8 @@ class Game extends Engine {
 		var terrain = map.mapTile(stack.x, stack.y).terrain;
 		var req = new CombatRequest(attackerHero.army, stack.army, terrain);
 		battle = new BattleScene(req);
+		var attackerOwner = playerById(attackerHero.owner);
+		battle.isAttackerAI = attackerOwner != null && !attackerOwner.isHuman;
 		activeCombatHero = attackerHero;
 		activeCombatStack = stack;
 		activeCombatMapIdx = attackerHero.mapIdx;
@@ -356,7 +423,9 @@ class Game extends Engine {
 		battle.setHover(c.x, c.y);
 
 		if (battle.isResolved()) {
-			if (input.endTurn.clicked) {
+			// Auto-dismiss when no human is in the loop, otherwise wait for Enter.
+			var autoDismiss = battle.isAttackerAI;
+			if (autoDismiss || input.endTurn.clicked) {
 				var result = battle.buildResult();
 				battle = null;
 				if (BOOT_INTO_COMBAT_TEST) {
