@@ -3,6 +3,7 @@ package strategy.world;
 import engine.gfx.Color;
 import engine.gfx.Screen;
 import engine.gfx.SpriteId;
+import strategy.world.Pathfinder.PathStep;
 
 /**
  * A hero entity walking the adventure map. Stats + animation state live
@@ -16,6 +17,7 @@ class Hero extends MapObject {
 
 	public var name:String;
 	public var faction:Int;
+	public var mapIdx:Int = 0;
 	public var level:Int = 1;
 	public var experience:Int = 0;
 
@@ -40,8 +42,13 @@ class Hero extends MapObject {
 	public var animProgress:Float = 1.0; // 1.0 = settled at (x, y)
 	public var facing:Int = 0;
 
-	// Pending click-to-move target on the current map.
-	public var moveTarget:Null<{tx:Int, ty:Int}> = null;
+	// Click-to-move state. pendingPath is the preview shown after the
+	// first click; on a confirming second click it copies into
+	// committedPath which the movement controller consumes.
+	public var pendingPath:Array<PathStep> = null;
+	public var pendingTarget:Null<{map:Int, x:Int, y:Int}> = null;
+	public var committedPath:Array<PathStep> = null;
+	public var pathStep:Int = 0;
 
 	public function new(name:String, x:Int, y:Int, owner:Int = 0, faction:Int = 0) {
 		super(x, y);

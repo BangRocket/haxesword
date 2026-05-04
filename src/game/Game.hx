@@ -13,6 +13,7 @@ import strategy.world.AdventureMap;
 import strategy.world.Hero;
 import strategy.world.HeroMovementController;
 import strategy.world.MapTile.TerrainType;
+import strategy.world.Pathfinder;
 import strategy.world.StairLink;
 import strategy.world.World;
 
@@ -101,8 +102,9 @@ class Game extends Engine {
 		activeMapIndex = 1; // start on surface
 
 		hero = new Hero("Test Hero", 12, 10);
+		hero.mapIdx = 1;
 		surface.addObject(hero);
-		heroMover = new HeroMovementController(hero, surface);
+		heroMover = new HeroMovementController(hero, world);
 	}
 
 	static function stampPatch(map:AdventureMap, terrain:TerrainType, renderTile:Tile, x:Int, y:Int, w:Int, h:Int, cost:Int, passable:Bool):Void {
@@ -149,12 +151,11 @@ class Game extends Engine {
 		}
 
 		if (input.leftClick.clicked) {
-			var t = input.screenToTile(camX, camY);
-			lastClickedTile = { tx: t.tx, ty: t.ty, map: activeMapIndex };
-			var m = world.maps[activeMapIndex];
-			if (m.inBounds(t.tx, t.ty) && m.mapTile(t.tx, t.ty).passable && m == heroMover.map) {
-				hero.moveTarget = { tx: t.tx, ty: t.ty };
-			}
+			handleClick();
+		}
+		if (input.rightClick.clicked) {
+			hero.pendingPath = null;
+			hero.pendingTarget = null;
 		}
 
 		heroMover.tick();
@@ -169,7 +170,8 @@ class Game extends Engine {
 		} else {
 			updateCamera();
 			world.maps[activeMapIndex].renderBackground(screen, camX, camY);
-			if (world.maps[activeMapIndex] == heroMover.map) hero.render(screen, camX, camY);
+			renderPathPreview();
+			if (activeMapIndex == hero.mapIdx) hero.render(screen, camX, camY);
 			renderDebugBanner();
 			renderHeroHud();
 			if (debugOverlay) renderDebugOverlay();
@@ -180,9 +182,43 @@ class Game extends Engine {
 		gpuRenderer.endFrame();
 	}
 
+	function handleClick():Void {
+		var t = input.screenToTile(camX, camY);
+		lastClickedTile = { tx: t.tx, ty: t.ty, map: activeMapIndex };
+
+		var dest = world.maps[activeMapIndex];
+		if (!dest.inBounds(t.tx, t.ty)) return;
+		if (!dest.mapTile(t.tx, t.ty).passable) return;
+
+		// Click again on the same target → commit.
+		if (hero.pendingTarget != null
+			&& hero.pendingTarget.map == activeMapIndex
+			&& hero.pendingTarget.x == t.tx
+			&& hero.pendingTarget.y == t.ty
+			&& hero.pendingPath != null && hero.pendingPath.length > 0) {
+			hero.committedPath = hero.pendingPath;
+			hero.pathStep = 0;
+			hero.pendingPath = null;
+			hero.pendingTarget = null;
+			return;
+		}
+
+		// First click — compute path, render preview.
+		var path = Pathfinder.find(world, hero,
+			{map: hero.mapIdx, x: hero.x, y: hero.y},
+			{map: activeMapIndex, x: t.tx, y: t.ty});
+		if (path == null || path.length == 0) {
+			hero.pendingPath = null;
+			hero.pendingTarget = null;
+			return;
+		}
+		hero.pendingPath = path;
+		hero.pendingTarget = {map: activeMapIndex, x: t.tx, y: t.ty};
+	}
+
 	function updateCamera():Void {
 		var m = world.maps[activeMapIndex];
-		if (m == heroMover.map) {
+		if (activeMapIndex == hero.mapIdx) {
 			var targetX = Std.int(hero.pixelX()) - Std.int(screen.w / 2);
 			var targetY = Std.int(hero.pixelY()) - Std.int(screen.h / 2);
 			var maxX = m.w * 16 - screen.w;
@@ -204,6 +240,18 @@ class Game extends Engine {
 	function renderHeroHud():Void {
 		var col = Color.get(0, 555, 555, 555);
 		Font.draw('${hero.name}   MP ${hero.movementRemaining} / ${hero.maxMovement}', screen, 0, screen.h - 8, col);
+	}
+
+	function renderPathPreview():Void {
+		if (hero.pendingPath == null) return;
+		var reachableCol = Color.get(-1, 252, 252, 252); // bright green
+		var blockedCol   = Color.get(-1, 511, 511, 511); // red-orange
+		for (i in 0...hero.pendingPath.length) {
+			var step = hero.pendingPath[i];
+			if (step.map != activeMapIndex) continue;
+			var col = step.cumulativeCost <= hero.movementRemaining ? reachableCol : blockedCol;
+			Font.draw(".", screen, step.x * 16 + 4 - camX, step.y * 16 + 4 - camY, col);
+		}
 	}
 
 	function renderDebugOverlay():Void {
