@@ -31,6 +31,8 @@ class Game extends Engine {
 
 	var debugOverlay:Bool = false;
 	var lastClickedTile:{ tx:Int, ty:Int, map:Int } = null;
+	var camX:Int = 0;
+	var camY:Int = 0;
 
 	public static function main() {
 		hxd.Res.initLocal();
@@ -147,7 +149,7 @@ class Game extends Engine {
 		}
 
 		if (input.leftClick.clicked) {
-			var t = input.screenToTile(0, 0);
+			var t = input.screenToTile(camX, camY);
 			lastClickedTile = { tx: t.tx, ty: t.ty, map: activeMapIndex };
 			var m = world.maps[activeMapIndex];
 			if (m.inBounds(t.tx, t.ty) && m.mapTile(t.tx, t.ty).passable && m == heroMover.map) {
@@ -165,8 +167,9 @@ class Game extends Engine {
 		if (menu != null) {
 			menu.render(screen);
 		} else {
-			world.maps[activeMapIndex].renderBackground(screen, 0, 0);
-			if (world.maps[activeMapIndex] == heroMover.map) hero.render(screen, 0, 0);
+			updateCamera();
+			world.maps[activeMapIndex].renderBackground(screen, camX, camY);
+			if (world.maps[activeMapIndex] == heroMover.map) hero.render(screen, camX, camY);
 			renderDebugBanner();
 			renderHeroHud();
 			if (debugOverlay) renderDebugOverlay();
@@ -175,6 +178,23 @@ class Game extends Engine {
 		if (!hxd.Window.getInstance().isFocused) renderFocusNagger();
 
 		gpuRenderer.endFrame();
+	}
+
+	function updateCamera():Void {
+		var m = world.maps[activeMapIndex];
+		if (m == heroMover.map) {
+			var targetX = Std.int(hero.pixelX()) - Std.int(screen.w / 2);
+			var targetY = Std.int(hero.pixelY()) - Std.int(screen.h / 2);
+			var maxX = m.w * 16 - screen.w;
+			var maxY = m.h * 16 - screen.h;
+			if (maxX < 0) maxX = 0;
+			if (maxY < 0) maxY = 0;
+			camX = targetX < 0 ? 0 : (targetX > maxX ? maxX : targetX);
+			camY = targetY < 0 ? 0 : (targetY > maxY ? maxY : targetY);
+		} else {
+			camX = 0;
+			camY = 0;
+		}
 	}
 
 	function renderDebugBanner():Void {
@@ -188,7 +208,7 @@ class Game extends Engine {
 
 	function renderDebugOverlay():Void {
 		var m = world.maps[activeMapIndex];
-		var t = input.screenToTile(0, 0);
+		var t = input.screenToTile(camX, camY);
 		var col = Color.get(0, 555, 555, 555);
 		var dim = Color.get(0, 333, 333, 333);
 
