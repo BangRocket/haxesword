@@ -25,7 +25,10 @@ import strategy.world.AdventureMap;
 import strategy.world.Hero;
 import strategy.world.HeroMovementController;
 import strategy.world.MapTile.TerrainType;
+import strategy.world.Mine;
 import strategy.world.Pathfinder;
+import strategy.world.ResourceKind;
+import strategy.world.ResourcePile;
 import strategy.world.StairLink;
 import strategy.world.WanderingStack;
 import strategy.world.World;
@@ -164,13 +167,21 @@ class Game extends Engine {
 		]));
 		surface.addObject(stack);
 
+		// Phase 12 demo: a wood pile north of the hero, a gold mine south,
+		// and a crystal cavern further out. Walking onto each one runs
+		// pickup / capture and lets the hero continue on its path.
+		surface.addObject(new ResourcePile(12, 7,  Wood,    5));
+		surface.addObject(new ResourcePile(13, 8,  Ore,     7));
+		surface.addObject(new Mine(12, 13,         Gold,    1000));
+		surface.addObject(new Mine(8,  10,         Crystal, 1));
+
 		var human = new Player(0, "Human",  true,  new Resources({gold: 5000, wood: 10, ore: 10}));
 		var ai    = new Player(1, "AI",     false, new Resources({gold: 2000}));
 		human.heroes.push(hero);
 		hero.owner = human.id;
 
 		gameState = new GameState(w, [human, ai], human.id);
-		heroMover = new HeroMovementController(hero, w);
+		heroMover = new HeroMovementController(hero, w, human);
 	}
 
 	static function stampPatch(map:AdventureMap, terrain:TerrainType, renderTile:Tile, x:Int, y:Int, w:Int, h:Int, cost:Int, passable:Bool):Void {
@@ -430,10 +441,20 @@ class Game extends Engine {
 			case NewDay: "New day...";
 		};
 		Font.draw('Day ${cal.day} (W${cal.week()} M${cal.month()})   ${current.name}   ${phaseLabel}',
-			screen, 0, screen.h - 16, col);
-		Font.draw('${hero.name}   MP ${hero.movementRemaining} / ${hero.maxMovement}   Gold ${current.resources.gold}',
+			screen, 0, screen.h - 24, col);
+		Font.draw(resourceBar(current.resources), screen, 0, screen.h - 16, col);
+		Font.draw('${hero.name}   MP ${hero.movementRemaining} / ${hero.maxMovement}',
 			screen, 0, screen.h - 8, dim);
-		if (lastCombatLog.length > 0) Font.draw(lastCombatLog, screen, 0, 8, dim);
+
+		// Last combat or pickup log on the second HUD row.
+		var msg = heroMover.lastInteractionLog.length > 0
+			? heroMover.lastInteractionLog
+			: lastCombatLog;
+		if (msg.length > 0) Font.draw(msg, screen, 0, 8, dim);
+	}
+
+	static function resourceBar(r:Resources):String {
+		return 'Au:${r.gold}  Wd:${r.wood}  Or:${r.ore}  Cr:${r.crystal}  Gm:${r.gems}  Sl:${r.sulfur}  Hg:${r.mercury}';
 	}
 
 	function renderMapObjects():Void {

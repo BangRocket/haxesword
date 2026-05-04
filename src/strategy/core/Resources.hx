@@ -1,5 +1,7 @@
 package strategy.core;
 
+import strategy.world.ResourceKind;
+
 class Resources {
 	public var gold:Int = 0;
 	public var wood:Int = 0;
@@ -49,4 +51,31 @@ class Resources {
 			&& sulfur  >= other.sulfur
 			&& mercury >= other.mercury;
 	}
+
+	public function addAmount(kind:ResourceKind, n:Int):Void {
+		switch (kind) {
+			case Gold:    gold    += n;
+			case Wood:    wood    += n;
+			case Ore:     ore     += n;
+			case Crystal: crystal += n;
+			case Gems:    gems    += n;
+			case Sulfur:  sulfur  += n;
+			case Mercury: mercury += n;
+		}
+	}
+
+	public function get(kind:ResourceKind):Int {
+		return switch (kind) {
+			case Gold:    gold;
+			case Wood:    wood;
+			case Ore:     ore;
+			case Crystal: crystal;
+			case Gems:    gems;
+			case Sulfur:  sulfur;
+			case Mercury: mercury;
+		};
+	}
+
+	public inline function canAfford(cost:Resources):Bool return has(cost);
+	public inline function deduct(cost:Resources):Void subtract(cost);
 }

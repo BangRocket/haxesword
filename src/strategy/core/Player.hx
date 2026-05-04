@@ -1,6 +1,7 @@
 package strategy.core;
 
 import strategy.world.Hero;
+import strategy.world.Mine;
 
 class Player {
 	public var id:Int;
@@ -9,6 +10,7 @@ class Player {
 	public var resources:Resources;
 	public var heroes:Array<Hero>;
 	public var dailyIncome:Resources;
+	public var ownedMines:Array<Mine>;
 
 	public function new(id:Int, name:String, isHuman:Bool, ?starter:Resources) {
 		this.id = id;
@@ -17,6 +19,12 @@ class Player {
 		this.resources = starter == null ? new Resources() : starter;
 		this.heroes = [];
 		this.dailyIncome = new Resources();
+		this.ownedMines = [];
+	}
+
+	public function recomputeDailyIncome():Void {
+		dailyIncome = new Resources();
+		for (m in ownedMines) dailyIncome.addAmount(m.kind, m.dailyYield);
 	}
 
 	public function onDayStart(calendar:Calendar):Void {
