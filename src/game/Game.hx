@@ -8,7 +8,14 @@ import engine.gfx.SpriteRegistry;
 import engine.level.tile.Tile;
 import engine.screen.Menu;
 import game.screen.TitleMenu;
+import hxd.Key as HxdKey;
 import hxd.Window;
+import strategy.army.Army;
+import strategy.army.CreatureStack;
+import strategy.army.Creatures;
+import strategy.combat.BattleScene;
+import strategy.combat.CombatRequest;
+import strategy.combat.Side;
 import strategy.core.GameState;
 import strategy.core.Phase;
 import strategy.core.Player;
@@ -23,6 +30,9 @@ import strategy.world.World;
 
 class Game extends Engine {
 	public static inline var NAME = "Haxecraft";
+	// Phase 10: boot directly into the BattleScene with a hardcoded test
+	// CombatRequest. Phase 11 wires this up to AdventureMode encounters.
+	public static inline var BOOT_INTO_COMBAT_TEST = true;
 
 	var input = new InputHandler();
 
@@ -35,6 +45,8 @@ class Game extends Engine {
 	public var activeMapIndex:Int = 0;
 	public var hero:Hero;
 	public var heroMover:HeroMovementController;
+
+	public var battle:BattleScene;
 
 	var debugOverlay:Bool = false;
 	var lastClickedTile:{ tx:Int, ty:Int, map:Int } = null;
@@ -74,9 +86,27 @@ class Game extends Engine {
 		Hero.bodyBL               = spriteRegistry.get("HERO_BODY_BL");
 		Hero.bodyBR               = spriteRegistry.get("HERO_BODY_BR");
 
+		Creatures.init();
+
 		buildDemoWorld();
 
-		setMenu(new TitleMenu());
+		if (BOOT_INTO_COMBAT_TEST) {
+			battle = new BattleScene(buildTestCombatRequest());
+		} else {
+			setMenu(new TitleMenu());
+		}
+	}
+
+	function buildTestCombatRequest():CombatRequest {
+		var attacker = new Army([
+			new CreatureStack(Creatures.PIKEMAN, 50),
+			new CreatureStack(Creatures.ARCHER,  20),
+		]);
+		var defender = new Army([
+			new CreatureStack(Creatures.GOBLIN, 60),
+			new CreatureStack(Creatures.WOLF,   10),
+		]);
+		return new CombatRequest(attacker, defender, Grass);
 	}
 
 	function buildDemoWorld() {
@@ -153,6 +183,11 @@ class Game extends Engine {
 		input.updateKeys();
 		input.tick();
 
+		if (battle != null) {
+			tickBattle();
+			return;
+		}
+
 		if (menu != null) {
 			menu.tick();
 			return;
@@ -190,10 +225,37 @@ class Game extends Engine {
 		world.maps[activeMapIndex].tick();
 	}
 
+	function tickBattle():Void {
+		// Hover follows the mouse.
+		var c = battle.pixelToCell(input.mouseX, input.mouseY);
+		battle.setHover(c.x, c.y);
+
+		if (battle.isResolved()) {
+			if (input.endTurn.clicked) {
+				battle = null;
+				setMenu(new TitleMenu());
+			}
+			return;
+		}
+
+		if (input.leftClick.clicked) {
+			var cc = battle.pixelToCell(input.mouseX, input.mouseY);
+			battle.commitClick(cc.x, cc.y);
+		}
+		// W=wait, X/Space=defend (attack key), avoiding the W/D collision with adventure.
+		if (HxdKey.isPressed(HxdKey.W)) battle.commitWait();
+		if (HxdKey.isPressed(HxdKey.X) || HxdKey.isPressed(HxdKey.SPACE)) battle.commitDefend();
+
+		battle.tick();
+	}
+
 	override public function renderFrame() {
 		gpuRenderer.beginFrame();
 
-		if (menu != null) {
+		if (battle != null) {
+			screen.clear(0xFF101418);
+			battle.render(screen);
+		} else if (menu != null) {
 			menu.render(screen);
 		} else {
 			updateCamera();
