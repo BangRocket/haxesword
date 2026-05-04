@@ -3,6 +3,7 @@ package strategy.world;
 import engine.gfx.Color;
 import engine.gfx.Screen;
 import engine.gfx.SpriteId;
+import strategy.army.Army;
 import strategy.world.Pathfinder.PathStep;
 
 /**
@@ -35,6 +36,10 @@ class Hero extends MapObject {
 	public var mana:Int = 10;
 	public var maxMovement:Int = 1500;
 	public var movementRemaining:Int = 1500;
+
+	// Hero's army stacks — populated by buildDemoWorld for now; recruited
+	// from towns once Phase 13 lands.
+	public var army:Army = new Army();
 
 	// Future systems — stub fields until later phases land.
 	public var artifacts:Array<Int> = [];

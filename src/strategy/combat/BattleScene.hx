@@ -4,6 +4,8 @@ import engine.gfx.Color;
 import engine.gfx.Font;
 import engine.gfx.Screen;
 import engine.level.tile.Tile;
+import strategy.army.Army;
+import strategy.army.CreatureStack;
 
 class BattleScene {
 	public static inline var ORIGIN_X = 8;
@@ -159,6 +161,32 @@ class BattleScene {
 
 	public inline function isResolved():Bool return switch (phase) { case Resolved(_): true; default: false; };
 	public function winner():Null<Side> return switch (phase) { case Resolved(w): w; default: null; };
+
+	/**
+	 * After a battle resolves, collect surviving stacks per side. Phase 11
+	 * uses this to push survivors back into the hero's army and remove the
+	 * defeated wandering stack from the map.
+	 */
+	public function buildResult():CombatResult {
+		var attackerStacks:Array<CreatureStack> = [];
+		var defenderStacks:Array<CreatureStack> = [];
+		// XP gained by the winning side equals total HP of slain enemies.
+		var attackerXp = 0;
+		var defenderXp = 0;
+		for (u in units) {
+			if (u.isAlive()) {
+				var bucket = u.side == Attacker ? attackerStacks : defenderStacks;
+				bucket.push(new CreatureStack(u.creature, u.count));
+			} else {
+				// XP credited to the OTHER side per slain creature.
+				if (u.side == Attacker) defenderXp += u.creature.hp * (u.creature.tier);
+				else                    attackerXp += u.creature.hp * (u.creature.tier);
+			}
+		}
+		var w = winner();
+		return new CombatResult(w == null ? Attacker : w, new Army(attackerStacks), new Army(defenderStacks),
+			attackerXp, defenderXp);
+	}
 
 	public function setHover(cellX:Int, cellY:Int):Void {
 		hoverCell = {x: cellX, y: cellY};

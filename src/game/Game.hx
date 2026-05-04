@@ -15,6 +15,7 @@ import strategy.army.CreatureStack;
 import strategy.army.Creatures;
 import strategy.combat.BattleScene;
 import strategy.combat.CombatRequest;
+import strategy.combat.CombatResult;
 import strategy.combat.Side;
 import strategy.core.GameState;
 import strategy.core.Phase;
@@ -26,13 +27,14 @@ import strategy.world.HeroMovementController;
 import strategy.world.MapTile.TerrainType;
 import strategy.world.Pathfinder;
 import strategy.world.StairLink;
+import strategy.world.WanderingStack;
 import strategy.world.World;
 
 class Game extends Engine {
 	public static inline var NAME = "Haxecraft";
-	// Phase 10: boot directly into the BattleScene with a hardcoded test
-	// CombatRequest. Phase 11 wires this up to AdventureMode encounters.
-	public static inline var BOOT_INTO_COMBAT_TEST = true;
+	// Flip true to boot straight into the Phase 10 hardcoded CombatRequest
+	// for combat balance work; default path is Phase 11 adventure → encounter.
+	public static inline var BOOT_INTO_COMBAT_TEST = false;
 
 	var input = new InputHandler();
 
@@ -47,6 +49,12 @@ class Game extends Engine {
 	public var heroMover:HeroMovementController;
 
 	public var battle:BattleScene;
+	// Combat context: who initiated, against what stack, on what map. Used
+	// when applying CombatResult after the battle resolves.
+	var activeCombatHero:Hero;
+	var activeCombatStack:WanderingStack;
+	var activeCombatMapIdx:Int = -1;
+	var lastCombatLog:String = "";
 
 	var debugOverlay:Bool = false;
 	var lastClickedTile:{ tx:Int, ty:Int, map:Int } = null;
@@ -142,7 +150,19 @@ class Game extends Engine {
 
 		hero = new Hero("Test Hero", 12, 10);
 		hero.mapIdx = 1;
+		hero.army = new Army([
+			new CreatureStack(Creatures.PIKEMAN, 50),
+			new CreatureStack(Creatures.ARCHER,  20),
+		]);
 		surface.addObject(hero);
+
+		// Phase 11 demo: a wandering goblin stack 4 tiles east of the hero.
+		// Walking onto the tile triggers combat.
+		var stack = new WanderingStack(16, 10, new Army([
+			new CreatureStack(Creatures.GOBLIN, 30),
+			new CreatureStack(Creatures.WOLF,   5),
+		]));
+		surface.addObject(stack);
 
 		var human = new Player(0, "Human",  true,  new Resources({gold: 5000, wood: 10, ore: 10}));
 		var ai    = new Player(1, "AI",     false, new Resources({gold: 2000}));
@@ -223,17 +243,89 @@ class Game extends Engine {
 		gameState.turnController.tick();
 		heroMover.tick();
 		world.maps[activeMapIndex].tick();
+
+		// Phase 11: hero arrived at a tile blocked by a wandering stack.
+		if (heroMover.pendingCombatStack != null) {
+			var stack = heroMover.pendingCombatStack;
+			heroMover.pendingCombatStack = null;
+			launchCombat(hero, stack);
+		}
+	}
+
+	function launchCombat(attackerHero:Hero, stack:WanderingStack):Void {
+		var map = world.maps[attackerHero.mapIdx];
+		var terrain = map.mapTile(stack.x, stack.y).terrain;
+		var req = new CombatRequest(attackerHero.army, stack.army, terrain);
+		battle = new BattleScene(req);
+		activeCombatHero = attackerHero;
+		activeCombatStack = stack;
+		activeCombatMapIdx = attackerHero.mapIdx;
+	}
+
+	function applyCombatResult(result:CombatResult):Void {
+		var map = world.maps[activeCombatMapIdx];
+		// Always sync surviving armies back to their owners.
+		activeCombatHero.army = result.attackerSurvivors;
+		activeCombatStack.army = result.defenderSurvivors;
+
+		if (result.winner == Attacker) {
+			// Wandering stack is removed.
+			for (i in 1...map.objects.length) {
+				if (map.objects[i] == activeCombatStack) {
+					map.objects[i] = null;
+					map.mapTile(activeCombatStack.x, activeCombatStack.y).objectId = 0;
+					break;
+				}
+			}
+			lastCombatLog = '${activeCombatHero.name} wins! +${result.attackerXp} XP. Survivors: ${stackSummary(result.attackerSurvivors)}';
+			activeCombatHero.experience += result.attackerXp;
+			// Hero with empty army is a corner case (Phase 13 sends them to tavern).
+			if (result.attackerSurvivors.stacks.length == 0) {
+				removeHeroFromMap(activeCombatHero, map);
+				lastCombatLog += " (army empty — hero retreats)";
+			}
+		} else {
+			// Hero defeated: remove from map.
+			removeHeroFromMap(activeCombatHero, map);
+			lastCombatLog = '${activeCombatHero.name} defeated by ${stackSummary(result.defenderSurvivors)}';
+		}
+
+		trace('[combat] ' + lastCombatLog);
+		activeCombatHero = null;
+		activeCombatStack = null;
+		activeCombatMapIdx = -1;
+	}
+
+	function removeHeroFromMap(h:Hero, map:AdventureMap):Void {
+		for (i in 1...map.objects.length) {
+			if (map.objects[i] == h) {
+				map.objects[i] = null;
+				map.mapTile(h.x, h.y).objectId = 0;
+				break;
+			}
+		}
+	}
+
+	static function stackSummary(army:Army):String {
+		if (army.stacks.length == 0) return "—";
+		var parts = [];
+		for (s in army.stacks) parts.push('${s.count} ${s.creature.name}');
+		return parts.join(", ");
 	}
 
 	function tickBattle():Void {
-		// Hover follows the mouse.
 		var c = battle.pixelToCell(input.mouseX, input.mouseY);
 		battle.setHover(c.x, c.y);
 
 		if (battle.isResolved()) {
 			if (input.endTurn.clicked) {
+				var result = battle.buildResult();
 				battle = null;
-				setMenu(new TitleMenu());
+				if (BOOT_INTO_COMBAT_TEST) {
+					setMenu(new TitleMenu());
+				} else {
+					applyCombatResult(result);
+				}
 			}
 			return;
 		}
@@ -242,7 +334,6 @@ class Game extends Engine {
 			var cc = battle.pixelToCell(input.mouseX, input.mouseY);
 			battle.commitClick(cc.x, cc.y);
 		}
-		// W=wait, X/Space=defend (attack key), avoiding the W/D collision with adventure.
 		if (HxdKey.isPressed(HxdKey.W)) battle.commitWait();
 		if (HxdKey.isPressed(HxdKey.X) || HxdKey.isPressed(HxdKey.SPACE)) battle.commitDefend();
 
@@ -261,6 +352,7 @@ class Game extends Engine {
 			updateCamera();
 			world.maps[activeMapIndex].renderBackground(screen, camX, camY);
 			renderPathPreview();
+			renderMapObjects();
 			if (activeMapIndex == hero.mapIdx) hero.render(screen, camX, camY);
 			renderDebugBanner();
 			renderHeroHud();
@@ -341,6 +433,17 @@ class Game extends Engine {
 			screen, 0, screen.h - 16, col);
 		Font.draw('${hero.name}   MP ${hero.movementRemaining} / ${hero.maxMovement}   Gold ${current.resources.gold}',
 			screen, 0, screen.h - 8, dim);
+		if (lastCombatLog.length > 0) Font.draw(lastCombatLog, screen, 0, 8, dim);
+	}
+
+	function renderMapObjects():Void {
+		var m = world.maps[activeMapIndex];
+		for (i in 1...m.objects.length) {
+			var o = m.objects[i];
+			if (o == null) continue;
+			if (o == hero) continue; // hero rendered separately so it's drawn on top
+			o.render(screen, camX, camY);
+		}
 	}
 
 	function renderPathPreview():Void {

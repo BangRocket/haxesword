@@ -11,6 +11,10 @@ class HeroMovementController {
 
 	public var hero:Hero;
 	public var world:World;
+	// Set when the hero halts because the next step would land on a hostile
+	// MapObject (currently only WanderingStack). Game.hx polls and launches
+	// combat, then clears the field.
+	public var pendingCombatStack:WanderingStack = null;
 
 	public function new(hero:Hero, world:World) {
 		this.hero = hero;
@@ -35,6 +39,20 @@ class HeroMovementController {
 		}
 
 		var next = hero.committedPath[hero.pathStep];
+
+		// Halt if the next tile holds a hostile object (combat trigger).
+		var destMap = world.maps[next.map];
+		var destTile = destMap.mapTile(next.x, next.y);
+		if (destTile.objectId > 0) {
+			var obj = destMap.objects[destTile.objectId];
+			if (Std.isOfType(obj, WanderingStack)) {
+				pendingCombatStack = cast obj;
+				hero.committedPath = null;
+				hero.pathStep = 0;
+				return;
+			}
+		}
+
 		if (hero.movementRemaining < next.cost) {
 			// Out of MP; carry remaining path forward as the new pending preview.
 			hero.pendingPath = hero.committedPath.slice(hero.pathStep);
