@@ -528,6 +528,7 @@ class Game extends Engine {
 			renderDebugBanner();
 			renderHeroHud();
 			renderHoverTooltip();
+			renderMinimap();
 			if (debugOverlay) renderDebugOverlay();
 		}
 
@@ -671,6 +672,90 @@ class Game extends Engine {
 			var col = step.cumulativeCost <= hero.movementRemaining ? reachableCol : blockedCol;
 			Font.draw(".", screen, step.x * 16 + 4 - camX, step.y * 16 + 4 - camY, col);
 		}
+	}
+
+	static inline var MM_PIXEL = 1;
+	static inline var MM_PAD = 3;
+
+	function renderMinimap():Void {
+		var m = world.maps[activeMapIndex];
+		var fog = gameState.players[0].fogByMap[activeMapIndex];
+		var mw = m.w * MM_PIXEL;
+		var mh = m.h * MM_PIXEL;
+		var ox = screen.w - mw - MM_PAD;
+		var oy = MM_PAD;
+
+		// Frame.
+		gpuRenderer.fillRect(ox - 1, oy - 1, mw + 2, mh + 2, 0xFFCCCCCC);
+		gpuRenderer.fillRect(ox,     oy,     mw,     mh,     0xFF000000);
+
+		for (y in 0...m.h) {
+			for (x in 0...m.w) {
+				if (fogEnabled && fog != null && fog.get(x, y) == Fog.UNSEEN) continue;
+				var t = m.mapTile(x, y);
+				gpuRenderer.fillRect(ox + x * MM_PIXEL, oy + y * MM_PIXEL, MM_PIXEL, MM_PIXEL,
+					terrainColor(t.terrain, t.passable));
+			}
+		}
+
+		// Static map objects (mines, towns, piles, wandering stacks, AI heroes).
+		for (i in 1...m.objects.length) {
+			var o = m.objects[i];
+			if (o == null) continue;
+			if (o == hero) continue;
+			if (fogEnabled && fog != null && fog.get(o.x, o.y) == Fog.UNSEEN) continue;
+			gpuRenderer.fillRect(ox + o.x * MM_PIXEL, oy + o.y * MM_PIXEL, MM_PIXEL, MM_PIXEL, objectColor(o));
+		}
+
+		// Player hero (always bright).
+		if (hero != null && hero.mapIdx == activeMapIndex) {
+			gpuRenderer.fillRect(ox + hero.x * MM_PIXEL, oy + hero.y * MM_PIXEL, MM_PIXEL, MM_PIXEL, 0xFFFFFFFF);
+		}
+
+		// Camera viewport rectangle.
+		var vx0 = Std.int(camX / 16);
+		var vy0 = Std.int(camY / 16);
+		var vx1 = Std.int((camX + screen.w - 1) / 16);
+		var vy1 = Std.int((camY + screen.h - 1) / 16);
+		if (vx0 < 0) vx0 = 0;
+		if (vy0 < 0) vy0 = 0;
+		if (vx1 >= m.w) vx1 = m.w - 1;
+		if (vy1 >= m.h) vy1 = m.h - 1;
+		var rectCol = 0xFFFFB000;
+		var rx = ox + vx0 * MM_PIXEL;
+		var ry = oy + vy0 * MM_PIXEL;
+		var rw = (vx1 - vx0 + 1) * MM_PIXEL;
+		var rh = (vy1 - vy0 + 1) * MM_PIXEL;
+		gpuRenderer.fillRect(rx,          ry,          rw, 1, rectCol);
+		gpuRenderer.fillRect(rx,          ry + rh - 1, rw, 1, rectCol);
+		gpuRenderer.fillRect(rx,          ry,          1,  rh, rectCol);
+		gpuRenderer.fillRect(rx + rw - 1, ry,          1,  rh, rectCol);
+	}
+
+	static function terrainColor(t:strategy.world.MapTile.TerrainType, passable:Bool):Int {
+		return switch (t) {
+			case Grass: 0xFF345834;
+			case Dirt:  0xFF6b4a2e;
+			case Sand:  0xFFcab885;
+			case Snow:  0xFFdce4ec;
+			case Swamp: 0xFF3a4628;
+			case Rough: 0xFF7c6852;
+			case Lava:  0xFFc04020;
+			case Water: 0xFF2c4880;
+			case Road:  0xFF8a734a;
+			case Rock:  0xFF202020;
+			case Wall:  0xFF181818;
+			default:    0xFF444444;
+		}
+	}
+
+	static function objectColor(o:strategy.world.MapObject):Int {
+		if (Std.isOfType(o, Town))           return 0xFFFFFFFF;
+		if (Std.isOfType(o, Mine))           return 0xFFFFD700;
+		if (Std.isOfType(o, ResourcePile))   return 0xFFFFFF80;
+		if (Std.isOfType(o, WanderingStack)) return 0xFFFF4040;
+		if (Std.isOfType(o, Hero))           return 0xFF40C0FF; // enemy hero
+		return 0xFFCCCCCC;
 	}
 
 	function renderHoverTooltip():Void {

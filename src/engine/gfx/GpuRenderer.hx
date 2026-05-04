@@ -26,6 +26,9 @@ class GpuRenderer {
 	var coloredSpriteCacheMap:haxe.ds.IntMap<haxe.ds.IntMap<haxe.ds.IntMap<haxe.ds.IntMap<H2dTile>>>>;
 
 	public var tileGroup:TileGroup;
+	// Phase 17: scratch h2d.Graphics layer for primitive shapes (minimap,
+	// debug rects). Not part of the atlas pipeline; cleared each frame.
+	public var primitives:h2d.Graphics;
 
 	var overlayPixels:Pixels;
 	var overlayTexture:Texture;
@@ -49,6 +52,8 @@ class GpuRenderer {
 		tileGroup = new TileGroup(atlasTile, scene);
 		tileGroup.smooth = false;
 
+		primitives = new h2d.Graphics(scene);
+
 		overlayPixels = Pixels.alloc(w, h, PixelFormat.RGBA);
 		overlayTexture = new Texture(w, h, [TextureFlags.Dynamic], h3d.mat.Texture.nativeFormat);
 		overlayBitmap = new Bitmap(H2dTile.fromTexture(overlayTexture), scene);
@@ -58,6 +63,14 @@ class GpuRenderer {
 
 	public inline function beginFrame() {
 		tileGroup.clear();
+		primitives.clear();
+	}
+
+	public function fillRect(x:Int, y:Int, w:Int, h:Int, rgba:Int):Void {
+		var a = ((rgba >>> 24) & 0xff) / 255;
+		primitives.beginFill(rgba & 0xffffff, a);
+		primitives.drawRect(x, y, w, h);
+		primitives.endFill();
 	}
 
 	public function endFrame() {
@@ -243,5 +256,7 @@ class GpuRenderer {
 		tileGroup.scaleY = sy;
 		overlayBitmap.scaleX = sx;
 		overlayBitmap.scaleY = sy;
+		primitives.scaleX = sx;
+		primitives.scaleY = sy;
 	}
 }
