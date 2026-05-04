@@ -1,0 +1,15 @@
+{
+  "atlases": [
+    {
+      "name": "player",
+      "image": "sprites/sprites_player.png",
+      "sheets": [
+        { "name": "player_8", "x": 0, "y": 0, "spriteW": 8, "spriteH": 8, "cols": 32, "rows": 32 }
+      ]
+    }
+  ],
+  "sprites": {
+    "MOB_ZOMBIE":    { "sheet": "player_8", "col": 0,  "row": 0 },
+    "MOB_AIRWIZARD": { "sheet": "player_8", "col": 10, "row": 0 }
+  }
+}

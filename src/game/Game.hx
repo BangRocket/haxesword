@@ -6,7 +6,6 @@ import engine.gfx.Color;
 import engine.gfx.Font;
 import engine.gfx.Screen;
 import engine.gfx.SpriteRegistry;
-import engine.gfx.SpriteSheet;
 import engine.entity.particle.SmashParticle;
 import engine.item.ToolType;
 import engine.level.Level;
@@ -66,20 +65,6 @@ class Game extends Engine {
 		var window = Window.getInstance();
 		window.title = NAME;
 
-		var icons = hxd.Res.load("sprites/icons.png").toImage().getPixels();
-		var sprites = hxd.Res.load("sprites/sprites.png").toImage().getPixels();
-		var terrainSprites = hxd.Res.load("sprites/sprites_terrain.png").toImage().getPixels();
-		var itemSprites = hxd.Res.load("sprites/sprites_items.png").toImage().getPixels();
-		var uiSprites = hxd.Res.load("sprites/sprites_ui.png").toImage().getPixels();
-		var playerSprites = hxd.Res.load("sprites/sprites_player.png").toImage().getPixels();
-		var monsterSprites = hxd.Res.load("sprites/sprites_monsters.png").toImage().getPixels();
-		var iconSheet = new SpriteSheet(icons);
-		var spritesSheet = new SpriteSheet(sprites);
-		var terrainSheet = new SpriteSheet(terrainSprites);
-		var itemSheet = new SpriteSheet(itemSprites);
-		var uiSheet = new SpriteSheet(uiSprites);
-		var playerSheet = new SpriteSheet(playerSprites);
-		var monsterSheet = new SpriteSheet(monsterSprites);
 		initScreen(320, 240);
 
 		updateDisplayScale();
@@ -90,19 +75,15 @@ class Game extends Engine {
 		Crafting.init();
 
 		spriteRegistry = new SpriteRegistry();
-		AtlasLoader.loadManifest("atlases/ui.json", spriteRegistry);
-		AtlasLoader.loadManifest("atlases/icons.json", spriteRegistry);
-		AtlasLoader.loadManifest("atlases/items.json", spriteRegistry);
+		AtlasLoader.loadManifest("atlases/ui.json",      spriteRegistry);
+		AtlasLoader.loadManifest("atlases/icons.json",   spriteRegistry);
+		AtlasLoader.loadManifest("atlases/items.json",   spriteRegistry);
+		AtlasLoader.loadManifest("atlases/terrain.json", spriteRegistry);
+		AtlasLoader.loadManifest("atlases/player.json",  spriteRegistry);
+		AtlasLoader.loadManifest("atlases/monster.json", spriteRegistry);
 		Font.init(spriteRegistry);
 		screen.spriteRegistry = spriteRegistry;
 
-		spriteRegistry.registerEngineSheet("legacy_default", iconSheet);
-		spriteRegistry.registerEngineSheet("legacy_sprites", spritesSheet);
-		spriteRegistry.registerEngineSheet("legacy_terrain", terrainSheet);
-		spriteRegistry.registerEngineSheet("legacy_items",   itemSheet);
-		spriteRegistry.registerEngineSheet("legacy_ui",      uiSheet);
-		spriteRegistry.registerEngineSheet("legacy_player",  playerSheet);
-		spriteRegistry.registerEngineSheet("legacy_monster", monsterSheet);
 		heartFullId = spriteRegistry.get("HEART_FULL");
 		heartEmptyId = spriteRegistry.get("HEART_EMPTY");
 		hudBgBlackId = spriteRegistry.get("HUD_BG_BLACK");
@@ -125,21 +106,21 @@ class Game extends Engine {
 			spriteRegistry.get("FURNITURE_ICON_LANTERN")
 		];
 		Furniture.baseSpriteIds = [
-			spriteRegistry.defineSprite("FURNITURE_BASE_ANVIL",     "legacy_terrain", 0,  8),
-			spriteRegistry.defineSprite("FURNITURE_BASE_CHEST",     "legacy_terrain", 2,  8),
-			spriteRegistry.defineSprite("FURNITURE_BASE_OVEN",      "legacy_terrain", 4,  8),
-			spriteRegistry.defineSprite("FURNITURE_BASE_FURNACE",   "legacy_terrain", 6,  8),
-			spriteRegistry.defineSprite("FURNITURE_BASE_WORKBENCH", "legacy_terrain", 8,  8),
-			spriteRegistry.defineSprite("FURNITURE_BASE_LANTERN",   "legacy_terrain", 10, 8)
+			spriteRegistry.get("FURNITURE_BASE_ANVIL"),
+			spriteRegistry.get("FURNITURE_BASE_CHEST"),
+			spriteRegistry.get("FURNITURE_BASE_OVEN"),
+			spriteRegistry.get("FURNITURE_BASE_FURNACE"),
+			spriteRegistry.get("FURNITURE_BASE_WORKBENCH"),
+			spriteRegistry.get("FURNITURE_BASE_LANTERN")
 		];
-		SmashParticle.spriteId = spriteRegistry.get("PARTICLE_SMASH");
-		Spark.spriteId = spriteRegistry.get("PARTICLE_SPARK");
-		Slime.baseSpriteId     = spriteRegistry.defineSprite("MOB_SLIME",     "legacy_monster", 0,  0);
-		Zombie.baseSpriteId    = spriteRegistry.defineSprite("MOB_ZOMBIE",    "legacy_player",  0,  0);
-		AirWizard.baseSpriteId = spriteRegistry.defineSprite("MOB_AIRWIZARD", "legacy_player",  10, 0);
-		Tile.grass.spriteId    = spriteRegistry.defineSprite("TILE_GRASS",   "legacy_terrain", 0, 0);
-		Tile.terrainSheetIdx   = Tile.grass.spriteId.getSheetIndex();
-		TitleMenu.titleLogoBaseId = spriteRegistry.defineSprite("TITLE_LOGO_BASE", "legacy_ui", 0, 0);
+		SmashParticle.spriteId    = spriteRegistry.get("PARTICLE_SMASH");
+		Spark.spriteId            = spriteRegistry.get("PARTICLE_SPARK");
+		Slime.baseSpriteId        = spriteRegistry.get("MOB_SLIME");
+		Zombie.baseSpriteId       = spriteRegistry.get("MOB_ZOMBIE");
+		AirWizard.baseSpriteId    = spriteRegistry.get("MOB_AIRWIZARD");
+		Tile.grass.spriteId       = spriteRegistry.get("TILE_GRASS");
+		Tile.terrainSheetIdx      = Tile.grass.spriteId.getSheetIndex();
+		TitleMenu.titleLogoBaseId = spriteRegistry.get("TITLE_LOGO_BASE");
 		Player.bodySheetIdx       = Zombie.baseSpriteId.getSheetIndex();
 		Player.uiSheetIdx         = TitleMenu.titleLogoBaseId.getSheetIndex();
 

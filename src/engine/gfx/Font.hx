@@ -21,11 +21,11 @@ class Font {
 
 	public static function init(registry:SpriteRegistry):Void {
 		glyphIds = [];
-		for (col in 0...32) glyphIds.push(registry.defineSprite('FONT_R0_${col}', "ui_8", col, 24));
-		for (col in 0...32) glyphIds.push(registry.defineSprite('FONT_R1_${col}', "icons_8", col, 31));
+		for (id in registry.getAnim("FONT_ROW_0")) glyphIds.push(id);
+		for (id in registry.getAnim("FONT_ROW_1")) glyphIds.push(id);
 		frameCornerId = registry.get("FRAME_CORNER");
-		frameEdgeHId = registry.get("FRAME_EDGE_H");
-		frameEdgeVId = registry.get("FRAME_EDGE_V");
+		frameEdgeHId  = registry.get("FRAME_EDGE_H");
+		frameEdgeVId  = registry.get("FRAME_EDGE_V");
 	}
 
 	public static function draw(msg:String, screen:Screen, x:Int, y:Int, col:Int) {

@@ -1,0 +1,21 @@
+{
+  "atlases": [
+    {
+      "name": "terrain",
+      "image": "sprites/sprites_terrain.png",
+      "sheets": [
+        { "name": "terrain_8", "x": 0, "y": 0, "spriteW": 8, "spriteH": 8, "cols": 32, "rows": 32 }
+      ]
+    }
+  ],
+  "sprites": {
+    "TILE_GRASS":               { "sheet": "terrain_8", "col": 0,  "row": 0 },
+
+    "FURNITURE_BASE_ANVIL":     { "sheet": "terrain_8", "col": 0,  "row": 8 },
+    "FURNITURE_BASE_CHEST":     { "sheet": "terrain_8", "col": 2,  "row": 8 },
+    "FURNITURE_BASE_OVEN":      { "sheet": "terrain_8", "col": 4,  "row": 8 },
+    "FURNITURE_BASE_FURNACE":   { "sheet": "terrain_8", "col": 6,  "row": 8 },
+    "FURNITURE_BASE_WORKBENCH": { "sheet": "terrain_8", "col": 8,  "row": 8 },
+    "FURNITURE_BASE_LANTERN":   { "sheet": "terrain_8", "col": 10, "row": 8 }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "atlases": [
+    {
+      "name": "monster",
+      "image": "sprites/sprites_monsters.png",
+      "sheets": [
+        { "name": "monster_8", "x": 0, "y": 0, "spriteW": 8, "spriteH": 8, "cols": 32, "rows": 32 }
+      ]
+    }
+  ],
+  "sprites": {
+    "MOB_SLIME": { "sheet": "monster_8", "col": 0, "row": 0 }
+  }
+}
