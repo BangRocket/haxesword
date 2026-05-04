@@ -7,10 +7,13 @@ import engine.entity.ItemEntity;
 
 import engine.gfx.Color;
 import engine.gfx.Screen;
+import engine.gfx.SpriteId;
 import game.item.ResourceItem;
 import engine.item.resource.Resource;
 
 class Zombie extends Mob {
+	public static var baseSpriteId:SpriteId = SpriteId.NONE;
+
 	var xa:Int;
 	var ya:Int;
 	var lvl:Int;
@@ -79,10 +82,12 @@ class Zombie extends Mob {
 			col = Color.get(-1, 555, 555, 555);
 		}
 
-		screen.render(xo + 8 * flip1, yo + 0, xt + yt * 32, col, flip1);
-		screen.render(xo + 8 - 8 * flip1, yo + 0, xt + 1 + yt * 32, col, flip1);
-		screen.render(xo + 8 * flip2, yo + 8, xt + (yt + 1) * 32, col, flip2);
-		screen.render(xo + 8 - 8 * flip2, yo + 8, xt + 1 + (yt + 1) * 32, col, flip2);
+		var sheet = baseSpriteId.getSheetIndex();
+		var tl = baseSpriteId.getSpriteIndex() + xt;
+		screen.renderSpriteColored(xo + 8 * flip1,     yo + 0, SpriteId.packAddress(sheet, tl),      col, flip1);
+		screen.renderSpriteColored(xo + 8 - 8 * flip1, yo + 0, SpriteId.packAddress(sheet, tl + 1),  col, flip1);
+		screen.renderSpriteColored(xo + 8 * flip2,     yo + 8, SpriteId.packAddress(sheet, tl + 32), col, flip2);
+		screen.renderSpriteColored(xo + 8 - 8 * flip2, yo + 8, SpriteId.packAddress(sheet, tl + 33), col, flip2);
 	}
 
 	override function touchedBy(entity:Entity) {

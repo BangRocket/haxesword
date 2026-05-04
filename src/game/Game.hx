@@ -12,8 +12,11 @@ import engine.item.ToolType;
 import engine.level.Level;
 import engine.level.tile.Tile;
 import engine.item.resource.Resource;
+import game.entity.AirWizard;
 import game.entity.Furniture;
+import game.entity.Slime;
 import game.entity.Spark;
+import game.entity.Zombie;
 import game.item.PowerGloveItem;
 import engine.screen.Menu;
 import game.entity.Player;
@@ -140,6 +143,9 @@ class Game extends Engine {
 		];
 		SmashParticle.spriteId = spriteRegistry.get("PARTICLE_SMASH");
 		Spark.spriteId = spriteRegistry.get("PARTICLE_SPARK");
+		Slime.baseSpriteId     = spriteRegistry.defineSprite("MOB_SLIME",     "legacy_monster", 0,  0);
+		Zombie.baseSpriteId    = spriteRegistry.defineSprite("MOB_ZOMBIE",    "legacy_player",  0,  0);
+		AirWizard.baseSpriteId = spriteRegistry.defineSprite("MOB_AIRWIZARD", "legacy_player",  10, 0);
 
 		resetGame();
 		setMenu(new TitleMenu());

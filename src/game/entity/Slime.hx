@@ -7,10 +7,13 @@ import engine.entity.ItemEntity;
 
 import engine.gfx.Color;
 import engine.gfx.Screen;
+import engine.gfx.SpriteId;
 import game.item.ResourceItem;
 import engine.item.resource.Resource;
 
 class Slime extends Mob {
+	public static var baseSpriteId:SpriteId = SpriteId.NONE;
+
 	var xa:Int;
 	var ya:Int;
 	var jumpTime:Int = 0;
@@ -70,7 +73,6 @@ class Slime extends Mob {
 
 	override public function render(screen:Screen) {
 		var xt = 0;
-		var yt = 18;
 
 		var xo = x - 8;
 		var yo = y - 11;
@@ -89,10 +91,12 @@ class Slime extends Mob {
 			col = Color.get(-1, 555, 555, 555);
 		}
 
-		screen.render(xo + 0, yo + 0, xt + yt * 32, col, 0);
-		screen.render(xo + 8, yo + 0, xt + 1 + yt * 32, col, 0);
-		screen.render(xo + 0, yo + 8, xt + (yt + 1) * 32, col, 0);
-		screen.render(xo + 8, yo + 8, xt + 1 + (yt + 1) * 32, col, 0);
+		var sheet = baseSpriteId.getSheetIndex();
+		var tl = baseSpriteId.getSpriteIndex() + xt;
+		screen.renderSpriteColored(xo + 0, yo + 0, SpriteId.packAddress(sheet, tl),      col, 0);
+		screen.renderSpriteColored(xo + 8, yo + 0, SpriteId.packAddress(sheet, tl + 1),  col, 0);
+		screen.renderSpriteColored(xo + 0, yo + 8, SpriteId.packAddress(sheet, tl + 32), col, 0);
+		screen.renderSpriteColored(xo + 8, yo + 8, SpriteId.packAddress(sheet, tl + 33), col, 0);
 	}
 
 	override function touchedBy(entity:Entity) {

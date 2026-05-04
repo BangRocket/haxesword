@@ -6,11 +6,14 @@ import engine.entity.Mob;
 
 import engine.gfx.Color;
 import engine.gfx.Screen;
+import engine.gfx.SpriteId;
 import game.item.ResourceItem;
 import engine.item.resource.Resource;
 import engine.sound.Sound;
 
 class AirWizard extends Mob {
+	public static var baseSpriteId:SpriteId = SpriteId.NONE;
+
 	var xa:Int;
 	var ya:Int;
 	var randomWalkTime:Int = 0;
@@ -100,8 +103,7 @@ class AirWizard extends Mob {
 	}
 
 	override public function render(screen:Screen) {
-		var xt = 10;
-		var yt = 14;
+		var xt = 0;
 
 		var flip1 = (walkDist >> 3) & 1;
 		var flip2 = (walkDist >> 3) & 1;
@@ -139,10 +141,12 @@ class AirWizard extends Mob {
 			col2 = Color.get(-1, 555, 555, 555);
 		}
 
-		screen.render(xo + 8 * flip1, yo + 0, xt + yt * 32, col1, flip1);
-		screen.render(xo + 8 - 8 * flip1, yo + 0, xt + 1 + yt * 32, col1, flip1);
-		screen.render(xo + 8 * flip2, yo + 8, xt + (yt + 1) * 32, col2, flip2);
-		screen.render(xo + 8 - 8 * flip2, yo + 8, xt + 1 + (yt + 1) * 32, col2, flip2);
+		var sheet = baseSpriteId.getSheetIndex();
+		var tl = baseSpriteId.getSpriteIndex() + xt;
+		screen.renderSpriteColored(xo + 8 * flip1,     yo + 0, SpriteId.packAddress(sheet, tl),      col1, flip1);
+		screen.renderSpriteColored(xo + 8 - 8 * flip1, yo + 0, SpriteId.packAddress(sheet, tl + 1),  col1, flip1);
+		screen.renderSpriteColored(xo + 8 * flip2,     yo + 8, SpriteId.packAddress(sheet, tl + 32), col2, flip2);
+		screen.renderSpriteColored(xo + 8 - 8 * flip2, yo + 8, SpriteId.packAddress(sheet, tl + 33), col2, flip2);
 	}
 
 	override function touchedBy(entity:Entity) {
