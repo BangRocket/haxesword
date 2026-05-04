@@ -268,6 +268,8 @@ class Game extends Engine {
 		if (HxdKey.isPressed(HxdKey.F3)) {
 			fogEnabled = !fogEnabled;
 		}
+		if (input.save.clicked) SaveLoad.save(this);
+		if (input.load.clicked) SaveLoad.load(this);
 
 		var phase = gameState.turnController.phase;
 		var humanId = gameState.turnController.humanPlayerId;
