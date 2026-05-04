@@ -10,6 +10,8 @@ import engine.screen.Menu;
 import game.screen.TitleMenu;
 import hxd.Window;
 import strategy.world.AdventureMap;
+import strategy.world.Hero;
+import strategy.world.HeroMovementController;
 import strategy.world.MapTile.TerrainType;
 import strategy.world.StairLink;
 import strategy.world.World;
@@ -24,6 +26,8 @@ class Game extends Engine {
 
 	public var world:World;
 	public var activeMapIndex:Int = 0;
+	public var hero:Hero;
+	public var heroMover:HeroMovementController;
 
 	var debugOverlay:Bool = false;
 	var lastClickedTile:{ tx:Int, ty:Int, map:Int } = null;
@@ -49,12 +53,14 @@ class Game extends Engine {
 		AtlasLoader.loadManifest("atlases/ui.json",      spriteRegistry);
 		AtlasLoader.loadManifest("atlases/font.json",    spriteRegistry);
 		AtlasLoader.loadManifest("atlases/terrain.json", spriteRegistry);
+		AtlasLoader.loadManifest("atlases/heroes.json",  spriteRegistry);
 		Font.init(spriteRegistry);
 		screen.spriteRegistry = spriteRegistry;
 
 		Tile.grass.spriteId       = spriteRegistry.get("TILE_GRASS");
 		Tile.terrainSheetIdx      = Tile.grass.spriteId.getSheetIndex();
 		TitleMenu.titleLogoBaseId = spriteRegistry.get("TITLE_LOGO_BASE");
+		Hero.bodySpriteId         = spriteRegistry.get("HERO_BODY");
 
 		buildDemoWorld();
 
@@ -91,6 +97,10 @@ class Game extends Engine {
 		world.addStair(new StairLink({map: 1, x: 5,  y: 5 }, {map: 0, x: 35, y: 35}));
 
 		activeMapIndex = 1; // start on surface
+
+		hero = new Hero("Test Hero", 12, 10);
+		surface.addObject(hero);
+		heroMover = new HeroMovementController(hero, surface);
 	}
 
 	static function stampPatch(map:AdventureMap, terrain:TerrainType, renderTile:Tile, x:Int, y:Int, w:Int, h:Int, cost:Int, passable:Bool):Void {
@@ -139,8 +149,13 @@ class Game extends Engine {
 		if (input.leftClick.clicked) {
 			var t = input.screenToTile(0, 0);
 			lastClickedTile = { tx: t.tx, ty: t.ty, map: activeMapIndex };
+			var m = world.maps[activeMapIndex];
+			if (m.inBounds(t.tx, t.ty) && m.mapTile(t.tx, t.ty).passable && m == heroMover.map) {
+				hero.moveTarget = { tx: t.tx, ty: t.ty };
+			}
 		}
 
+		heroMover.tick();
 		world.maps[activeMapIndex].tick();
 	}
 
@@ -151,7 +166,9 @@ class Game extends Engine {
 			menu.render(screen);
 		} else {
 			world.maps[activeMapIndex].renderBackground(screen, 0, 0);
+			if (world.maps[activeMapIndex] == heroMover.map) hero.render(screen, 0, 0);
 			renderDebugBanner();
+			renderHeroHud();
 			if (debugOverlay) renderDebugOverlay();
 		}
 
@@ -162,6 +179,11 @@ class Game extends Engine {
 
 	function renderDebugBanner():Void {
 		Font.draw('Map ${activeMapIndex + 1} / ${world.maps.length}   [Tab] cycle   [F1] debug', screen, 0, 0, Color.get(0, 555, 555, 555));
+	}
+
+	function renderHeroHud():Void {
+		var col = Color.get(0, 555, 555, 555);
+		Font.draw('${hero.name}   MP ${hero.movementRemaining} / ${hero.maxMovement}', screen, 0, screen.h - 8, col);
 	}
 
 	function renderDebugOverlay():Void {

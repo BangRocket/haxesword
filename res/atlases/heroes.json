@@ -1,0 +1,14 @@
+{
+  "atlases": [
+    {
+      "name": "heroes",
+      "image": "sprites/sprites_player.png",
+      "sheets": [
+        { "name": "heroes_8", "x": 0, "y": 0, "spriteW": 8, "spriteH": 8, "cols": 32, "rows": 32 }
+      ]
+    }
+  ],
+  "sprites": {
+    "HERO_BODY": { "sheet": "heroes_8", "col": 0, "row": 0 }
+  }
+}
