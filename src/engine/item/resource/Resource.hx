@@ -2,6 +2,8 @@ package engine.item.resource;
 
 import game.entity.Player;
 import engine.gfx.Color;
+import engine.gfx.SpriteId;
+import engine.gfx.SpriteRegistry;
 import engine.level.Level;
 import engine.level.tile.Tile;
 import game.item.resource.PlantableResource;
@@ -62,12 +64,37 @@ class Resource {
 	public var name:String;
 	public var sprite:Int;
 	public var color:Int;
+	public var spriteId:SpriteId = SpriteId.NONE;
 
 	public function new(name:String, sprite:Int, color:Int) {
 		if (name.length > 6) throw "Name cannot be longer than six characters!";
 		this.name = name;
 		this.sprite = sprite;
 		this.color = color;
+	}
+
+	public static function bindSprites(registry:SpriteRegistry):Void {
+		wood.spriteId         = registry.get("RESOURCE_WOOD");
+		stone.spriteId        = registry.get("RESOURCE_STONE");
+		flower.spriteId       = registry.get("RESOURCE_FLOWER");
+		acorn.spriteId        = registry.get("RESOURCE_ACORN");
+		dirt.spriteId         = registry.get("RESOURCE_DIRT");
+		sand.spriteId         = registry.get("RESOURCE_SAND");
+		cactusFlower.spriteId = registry.get("RESOURCE_CACTUS_FLOWER");
+		seeds.spriteId        = registry.get("RESOURCE_SEEDS");
+		wheat.spriteId        = registry.get("RESOURCE_WHEAT");
+		bread.spriteId        = registry.get("RESOURCE_BREAD");
+		apple.spriteId        = registry.get("RESOURCE_APPLE");
+		coal.spriteId         = registry.get("RESOURCE_COAL");
+		ironOre.spriteId      = registry.get("RESOURCE_IRON_ORE");
+		goldOre.spriteId      = registry.get("RESOURCE_GOLD_ORE");
+		ironIngot.spriteId    = registry.get("RESOURCE_IRON_INGOT");
+		goldIngot.spriteId    = registry.get("RESOURCE_GOLD_INGOT");
+		slime.spriteId        = registry.get("RESOURCE_SLIME");
+		glass.spriteId        = registry.get("RESOURCE_GLASS");
+		cloth.spriteId        = registry.get("RESOURCE_CLOTH");
+		cloud.spriteId        = registry.get("RESOURCE_CLOUD");
+		gem.spriteId          = registry.get("RESOURCE_GEM");
 	}
 
 	public function interactOn(tile:Tile, level:Level, xt:Int, yt:Int, player:Player, attackDir:Int):Bool {

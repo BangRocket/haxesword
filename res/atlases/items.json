@@ -1,0 +1,34 @@
+{
+  "atlases": [
+    {
+      "name": "items_atlas",
+      "image": "sprites/sprites_items.png",
+      "sheets": [
+        { "name": "items_8", "x": 0, "y": 0, "spriteW": 8, "spriteH": 8, "cols": 32, "rows": 32 }
+      ]
+    }
+  ],
+  "sprites": {
+    "RESOURCE_WOOD":          { "sheet": "items_8", "col": 1,  "row": 0 },
+    "RESOURCE_STONE":         { "sheet": "items_8", "col": 2,  "row": 0 },
+    "RESOURCE_FLOWER":        { "sheet": "items_8", "col": 0,  "row": 0 },
+    "RESOURCE_ACORN":         { "sheet": "items_8", "col": 3,  "row": 0 },
+    "RESOURCE_DIRT":          { "sheet": "items_8", "col": 2,  "row": 0 },
+    "RESOURCE_SAND":          { "sheet": "items_8", "col": 2,  "row": 0 },
+    "RESOURCE_CACTUS_FLOWER": { "sheet": "items_8", "col": 4,  "row": 0 },
+    "RESOURCE_SEEDS":         { "sheet": "items_8", "col": 5,  "row": 0 },
+    "RESOURCE_WHEAT":         { "sheet": "items_8", "col": 6,  "row": 0 },
+    "RESOURCE_BREAD":         { "sheet": "items_8", "col": 8,  "row": 0 },
+    "RESOURCE_APPLE":         { "sheet": "items_8", "col": 9,  "row": 0 },
+    "RESOURCE_COAL":          { "sheet": "items_8", "col": 10, "row": 0 },
+    "RESOURCE_IRON_ORE":      { "sheet": "items_8", "col": 10, "row": 0 },
+    "RESOURCE_GOLD_ORE":      { "sheet": "items_8", "col": 10, "row": 0 },
+    "RESOURCE_IRON_INGOT":    { "sheet": "items_8", "col": 11, "row": 0 },
+    "RESOURCE_GOLD_INGOT":    { "sheet": "items_8", "col": 11, "row": 0 },
+    "RESOURCE_SLIME":         { "sheet": "items_8", "col": 10, "row": 0 },
+    "RESOURCE_GLASS":         { "sheet": "items_8", "col": 12, "row": 0 },
+    "RESOURCE_CLOTH":         { "sheet": "items_8", "col": 1,  "row": 0 },
+    "RESOURCE_CLOUD":         { "sheet": "items_8", "col": 2,  "row": 0 },
+    "RESOURCE_GEM":           { "sheet": "items_8", "col": 13, "row": 0 }
+  }
+}

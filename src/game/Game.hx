@@ -83,6 +83,7 @@ class Game extends Engine {
 		spriteRegistry = new SpriteRegistry();
 		AtlasLoader.loadManifest("atlases/ui.json", spriteRegistry);
 		AtlasLoader.loadManifest("atlases/icons.json", spriteRegistry);
+		AtlasLoader.loadManifest("atlases/items.json", spriteRegistry);
 		Font.init(spriteRegistry);
 		screen.spriteRegistry = spriteRegistry;
 
@@ -112,6 +113,8 @@ class Game extends Engine {
 		hotbarSlotSelectedId = spriteRegistry.get("HOTBAR_SLOT_SELECTED");
 		hotbarSlotUnselectedId = spriteRegistry.get("HOTBAR_SLOT_UNSELECTED");
 		activeItemCornerId = spriteRegistry.get("ACTIVE_ITEM_CORNER");
+
+		Resource.bindSprites(spriteRegistry);
 
 		resetGame();
 		setMenu(new TitleMenu());
