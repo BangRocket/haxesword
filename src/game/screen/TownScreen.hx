@@ -22,6 +22,9 @@ class TownScreen extends DebugMenu {
 
 	public function new(town:Town, player:Player, hero:Hero) {
 		super('${town.name} (${Faction.name(town.faction)})');
+		this.town = town;
+		this.player = player;
+		this.hero = hero;
 		subtitle = 'owner: ${town.owner < 0 ? "neutral" : (town.owner == 0 ? "you" : "rival")}    visiting: ${hero.name}';
 		buildItems();
 	}
