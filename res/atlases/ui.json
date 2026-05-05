@@ -4,7 +4,9 @@
       "name": "ui",
       "image": "sprites/sprites_ui.png",
       "sheets": [
-        { "name": "ui_8", "x": 0, "y": 0, "spriteW": 8, "spriteH": 8, "cols": 32, "rows": 32 }
+        { "name": "ui_8", "x": 0, "y": 0, "spriteW": 8, "spriteH": 8, "cols": 32, "rows": 32 },
+		{ "name": "ui_16", "x": 0, "y": 0, "spriteW": 16, "spriteH": 16, "cols": 16, "rows": 16 }
+
       ]
     }
   ],
@@ -13,6 +15,22 @@
     "FRAME_EDGE_H":            { "sheet": "ui_8", "col": 1, "row": 7 },
     "FRAME_EDGE_V":            { "sheet": "ui_8", "col": 2, "row": 7 },
 
-    "TITLE_LOGO_BASE":         { "sheet": "ui_8", "col": 0, "row": 0 }
-  }
+    "TITLE_LOGO_BASE":         { "sheet": "ui_8", "col": 0, "row": 0 },
+
+	"CURSOR_SELECTED":	   		{ "sheet": "ui_16", "col": 0, "row": 4 },
+	"MOVEMENT_GRID":			{ "sheet": "ui_16", "col": 1, "row": 4 },
+
+	"TARGET_ARROW_UP":          { "sheet": "ui_16", "col": 0, "row": 5 },
+	"TARGET_ARROW_DOWN":        { "sheet": "ui_16", "col": 1, "row": 5 },
+	"TARGET_ARROW_LEFT":        { "sheet": "ui_16", "col": 2, "row": 5 },
+	"TARGET_ARROW_RIGHT":       { "sheet": "ui_16", "col": 3, "row": 5 },
+	"TARGET_ARROW_SMALL_UP":    { "sheet": "ui_16", "col": 4, "row": 5 },
+	"TARGET_ARROW_SMALL_DOWN":  { "sheet": "ui_16", "col": 5, "row": 5 },
+	"TARGET_ARROW_SMALL_LEFT":  { "sheet": "ui_16", "col": 6, "row": 5 },
+	"TARGET_ARROW_SMALL_RIGHT": { "sheet": "ui_16", "col": 7, "row": 5 },
+	"TARGET_ARROW_TINY_UP":     { "sheet": "ui_8", "col": 8, "row": 10 },
+	"TARGET_ARROW_TINY_DOWN":   { "sheet": "ui_8", "col": 9, "row": 10 },
+	"TARGET_ARROW_TINY_LEFT":   { "sheet": "ui_8", "col": 8, "row": 11 },
+	"TARGET_ARROW_TINY_RIGHT":  { "sheet": "ui_8", "col": 9, "row": 11 }
+   }
 }

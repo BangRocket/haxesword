@@ -2,6 +2,8 @@
 -lib hlsdl
 -lib hlopenal
 -D hlopenal
+-lib haxeui-core
+-lib haxeui-heaps
 -cp src
 -main game.Game
 -hl haxecraft.hl

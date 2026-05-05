@@ -2,7 +2,7 @@ package game;
 
 import haxe.Serializer;
 import haxe.Unserializer;
-import strategy.world.HeroMovementController;
+import game.exploration.HeroMovementController;
 
 /**
  * Phase 16: snapshot the GameState (and any active BattleScene) to disk

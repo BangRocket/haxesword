@@ -7,36 +7,42 @@ import engine.gfx.Font;
 import engine.gfx.SpriteRegistry;
 import engine.level.tile.Tile;
 import engine.screen.Menu;
-import strategy.world.Fog;
+import game.exploration.Fog;
+import game.render.BattleRenderer;
+import game.render.MapObjectRenderer;
+import game.render.MovementArrowRenderer;
+import game.screen.HaxeUiDebugMenu;
 import game.screen.LevelUpScreen;
 import game.screen.TitleMenu;
 import game.screen.TownScreen;
 import hxd.Key as HxdKey;
 import hxd.Window;
-import strategy.ai.StrategyAI;
-import strategy.army.Army;
-import strategy.army.CreatureStack;
-import strategy.army.Creatures;
-import strategy.combat.BattleScene;
-import strategy.combat.CombatRequest;
-import strategy.combat.CombatResult;
-import strategy.combat.Side;
-import strategy.core.GameState;
-import strategy.core.Phase;
-import strategy.core.Player;
-import strategy.core.Resources;
-import strategy.world.AdventureMap;
-import strategy.world.Hero;
-import strategy.world.HeroMovementController;
-import strategy.world.MapTile.TerrainType;
-import strategy.world.Mine;
-import strategy.world.Pathfinder;
-import strategy.world.ResourceKind;
-import strategy.world.ResourcePile;
-import strategy.world.StairLink;
-import strategy.world.Town;
-import strategy.world.WanderingStack;
-import strategy.world.World;
+import game.exploration.StrategyAI;
+import game.combat.Army;
+import game.combat.CreatureStack;
+import game.combat.Creatures;
+import game.combat.BattleScene;
+import game.combat.CombatRequest;
+import game.combat.CombatResult;
+import game.combat.Side;
+import game.core.GameState;
+import game.core.Phase;
+import game.core.Player;
+import game.core.Resources;
+import game.exploration.AdventureMap;
+import game.exploration.Hero;
+import game.exploration.HeroMovementController;
+import game.exploration.MapTile.TerrainType;
+import game.exploration.Mine;
+import game.exploration.Pathfinder;
+import game.exploration.ResourceKind;
+import game.exploration.ResourcePile;
+import game.exploration.StairLink;
+import game.exploration.Town;
+import game.exploration.WanderingStack;
+import game.exploration.World;
+import game.level.tile.TerrainPalette;
+import game.level.tile.TerrainSprites;
 
 class Game extends Engine {
 	public static inline var NAME = "Haxecraft";
@@ -68,8 +74,9 @@ class Game extends Engine {
 	var gameWinner:Player = null;
 	var pendingLevelUps:Array<Hero> = [];
 
-	var debugOverlay:Bool = false;
-	var fogEnabled:Bool = true;
+	public var debugOverlay:Bool = false;
+	public var fogEnabled:Bool = true;
+	var debugMenu:HaxeUiDebugMenu;
 	var lastClickedTile:{ tx:Int, ty:Int, map:Int } = null;
 	var camX:Int = 0;
 	var camY:Int = 0;
@@ -99,17 +106,23 @@ class Game extends Engine {
 		Font.init(spriteRegistry);
 		screen.spriteRegistry = spriteRegistry;
 
-		Tile.grass.spriteId       = spriteRegistry.get("TILE_GRASS");
-		Tile.terrainSheetIdx      = Tile.grass.spriteId.getSheetIndex();
+		TerrainSprites.init(spriteRegistry);
+		Tile.grass.spriteId       = TerrainSprites.TILE_GRASS;
 		TitleMenu.titleLogoBaseId = spriteRegistry.get("TITLE_LOGO_BASE");
-		Hero.bodyTL               = spriteRegistry.get("HERO_BODY_TL");
-		Hero.bodyTR               = spriteRegistry.get("HERO_BODY_TR");
-		Hero.bodyBL               = spriteRegistry.get("HERO_BODY_BL");
-		Hero.bodyBR               = spriteRegistry.get("HERO_BODY_BR");
+		MapObjectRenderer.heroBodyTL = spriteRegistry.get("HERO_BODY_TL");
+		MapObjectRenderer.heroBodyTR = spriteRegistry.get("HERO_BODY_TR");
+		MapObjectRenderer.heroBodyBL = spriteRegistry.get("HERO_BODY_BL");
+		MapObjectRenderer.heroBodyBR = spriteRegistry.get("HERO_BODY_BR");
 
 		Creatures.init();
 
 		buildDemoWorld();
+
+		// HaxeUI debug panel — toggled with F10. Pass our 2d scene as the
+		// root so the Heaps backend can resolve scene/camera lookups.
+		haxe.ui.Toolkit.theme = "dark";
+		haxe.ui.Toolkit.init({ root: s2d });
+		debugMenu = new HaxeUiDebugMenu(this);
 
 		if (BOOT_INTO_COMBAT_TEST) {
 			battle = new BattleScene(buildTestCombatRequest());
@@ -183,11 +196,11 @@ class Game extends Engine {
 		surface.addObject(new ResourcePile(12, 7,  Wood,    5));
 		surface.addObject(new ResourcePile(13, 8,  Ore,     7));
 		surface.addObject(new Mine(12, 13,         Gold,    1000));
-		surface.addObject(new Mine(8,  10,         Crystal, 1));
+		surface.addObject(new Mine(6,  13,         Crystal, 1));
 
 		// Phase 13 demo: a neutral Castle town just south of the hero.
 		// Walking onto it captures it and opens the TownScreen.
-		surface.addObject(new Town(11, 11, strategy.world.Faction.CASTLE, "Stonehold"));
+		surface.addObject(new Town(11, 11, game.exploration.Faction.CASTLE, "Stonehold"));
 
 		var human = new Player(0, "Human",  true,  new Resources({gold: 5000, wood: 10, ore: 10}));
 		var ai    = new Player(1, "AI",     false, new Resources({gold: 2000}));
@@ -272,9 +285,13 @@ class Game extends Engine {
 		if (input.debugInfo.clicked) {
 			debugOverlay = !debugOverlay;
 		}
-		if (HxdKey.isPressed(HxdKey.F3)) {
+		if (input.debugFog.clicked) {
 			fogEnabled = !fogEnabled;
 		}
+		if (input.debugMenu.clicked) {
+			debugMenu.toggle();
+		}
+		if (debugMenu != null && debugMenu.visible) debugMenu.refresh();
 		if (input.save.clicked) SaveLoad.save(this);
 		if (input.load.clicked) SaveLoad.load(this);
 
@@ -287,12 +304,16 @@ class Game extends Engine {
 
 		if (humansTurn) {
 			aiTurnPlanned = false;
-			if (input.leftClick.clicked) {
-				handleClick();
-			}
-			if (input.rightClick.clicked) {
-				hero.pendingPath = null;
-				hero.pendingTarget = null;
+			// Suppress world clicks while the debug panel is visible so
+			// button clicks don't pierce through to the map.
+			if (debugMenu == null || !debugMenu.visible) {
+				if (input.leftClick.clicked) {
+					handleClick();
+				}
+				if (input.rightClick.clicked) {
+					hero.pendingPath = null;
+					hero.pendingTarget = null;
+				}
 			}
 			if (input.endTurn.clicked) {
 				gameState.turnController.endTurn();
@@ -496,13 +517,21 @@ class Game extends Engine {
 			return;
 		}
 
-		if (input.leftClick.clicked) {
-			var cc = battle.pixelToCell(input.mouseX, input.mouseY);
-			battle.commitClick(cc.x, cc.y);
+		if (input.rightClick.clicked) {
+			battle.cancelPreview();
 		}
-		if (HxdKey.isPressed(HxdKey.W)) battle.commitWait();
-		if (HxdKey.isPressed(HxdKey.X) || HxdKey.isPressed(HxdKey.SPACE)) battle.commitDefend();
-		if (HxdKey.isPressed(HxdKey.M)) battle.toggleSpellMode();
+
+		if (input.leftClick.clicked) {
+			var menuIdx = game.render.BattleRenderer.hitTestActionMenu(battle, input.mouseX, input.mouseY);
+			if (menuIdx >= 0) {
+				battle.pickActionMenu(menuIdx);
+			} else {
+				var cc = battle.pixelToCell(input.mouseX, input.mouseY);
+				battle.commitClick(cc.x, cc.y);
+			}
+		}
+		if (input.combatSpell.clicked)   battle.toggleSpellMode();
+		if (input.combatEndTurn.clicked) battle.endSideTurn();
 
 		battle.tick();
 	}
@@ -512,7 +541,7 @@ class Game extends Engine {
 
 		if (battle != null) {
 			screen.clear(0xFF101418);
-			battle.render(screen);
+			BattleRenderer.render(battle, screen, input.mouseX, input.mouseY);
 		} else if (menu != null) {
 			menu.render(screen);
 		} else if (gameWinner != null) {
@@ -520,11 +549,12 @@ class Game extends Engine {
 			renderEndScreen();
 		} else {
 			updateCamera();
-			world.maps[activeMapIndex].renderBackground(screen, camX, camY);
+			world.maps[activeMapIndex].renderBackground(screen, camX, camY, TerrainSprites.tileW, TerrainSprites.tileH);
+			screen.setOffset(0, 0);
 			renderPathPreview();
 			renderMapObjects();
 			renderFog();
-			if (hero != null && activeMapIndex == hero.mapIdx) hero.render(screen, camX, camY);
+			if (hero != null && activeMapIndex == hero.mapIdx) MapObjectRenderer.render(hero, screen, camX, camY);
 			renderDebugBanner();
 			renderHeroHud();
 			renderHoverTooltip();
@@ -534,11 +564,22 @@ class Game extends Engine {
 
 		if (!hxd.Window.getInstance().isFocused) renderFocusNagger();
 
+		renderCursor();
+
 		gpuRenderer.endFrame();
 	}
 
+	function renderCursor():Void {
+		// Software cursor overlay so menus and adventure share one mouse
+		// affordance (debug ui).
+		var col    = Color.get(-1, 555, 555, 555);
+		var shadow = Color.get(-1, 100, 100, 100);
+		Font.draw("+", screen, input.mouseX - 2, input.mouseY - 2, shadow);
+		Font.draw("+", screen, input.mouseX - 3, input.mouseY - 3, col);
+	}
+
 	function handleClick():Void {
-		var t = input.screenToTile(camX, camY);
+		var t = input.screenToTile(camX, camY, TerrainSprites.tileW);
 		lastClickedTile = { tx: t.tx, ty: t.ty, map: activeMapIndex };
 
 		var dest = world.maps[activeMapIndex];
@@ -578,8 +619,8 @@ class Game extends Engine {
 		if (hero != null && activeMapIndex == hero.mapIdx) {
 			targetX = Std.int(hero.pixelX()) - Std.int(screen.w / 2);
 			targetY = Std.int(hero.pixelY()) - Std.int(screen.h / 2);
-			var maxX = m.w * 16 - screen.w;
-			var maxY = m.h * 16 - screen.h;
+			var maxX = m.w * TerrainSprites.tileW - screen.w;
+			var maxY = m.h * TerrainSprites.tileH - screen.h;
 			if (maxX < 0) maxX = 0;
 			if (maxY < 0) maxY = 0;
 			if (targetX < 0) targetX = 0; else if (targetX > maxX) targetX = maxX;
@@ -635,7 +676,7 @@ class Game extends Engine {
 			if (o == null) continue;
 			if (o == hero) continue;
 			if (fogEnabled && fog != null && fog.get(o.x, o.y) == Fog.UNSEEN) continue;
-			o.render(screen, camX, camY);
+			MapObjectRenderer.render(o, screen, camX, camY);
 		}
 	}
 
@@ -644,33 +685,44 @@ class Game extends Engine {
 		var fog = gameState.players[0].fogByMap[activeMapIndex];
 		if (fog == null) return;
 		var m = world.maps[activeMapIndex];
-		var grassId = Tile.grass.spriteId;
-		var blackCol = Color.get(0, 0, 0, 0);
-		var x0 = Std.int(camX / 16);
-		var y0 = Std.int(camY / 16);
-		var x1 = Std.int((camX + screen.w) / 16) + 1;
-		var y1 = Std.int((camY + screen.h) / 16) + 1;
+		var fogPalette = new TerrainPalette(Color.get(0, 0, 0, 0));
+		var x0 = Std.int(camX / TerrainSprites.tileW);
+		var y0 = Std.int(camY / TerrainSprites.tileH);
+		var x1 = Std.int((camX + screen.w) / TerrainSprites.tileW) + 1;
+		var y1 = Std.int((camY + screen.h) / TerrainSprites.tileH) + 1;
+		screen.setOffset(camX, camY);
 		for (ty in y0...y1) {
 			if (ty < 0 || ty >= m.h) continue;
 			for (tx in x0...x1) {
 				if (tx < 0 || tx >= m.w) continue;
 				if (fog.get(tx, ty) != Fog.UNSEEN) continue;
-				for (qy in 0...2) for (qx in 0...2) {
-					screen.renderSpriteColored(tx * 16 + qx * 8 - camX, ty * 16 + qy * 8 - camY, grassId, blackCol, 0);
-				}
+				TerrainSprites.renderMeta(screen, tx, ty, "BASE_FULL", fogPalette);
 			}
 		}
+		screen.setOffset(0, 0);
 	}
 
 	function renderPathPreview():Void {
 		if (hero.pendingPath == null) return;
 		var reachableCol = Color.get(-1, 252, 252, 252); // bright green
 		var blockedCol   = Color.get(-1, 511, 511, 511); // red-orange
+		var prevMap = hero.mapIdx;
+		var prevX = hero.x;
+		var prevY = hero.y;
 		for (i in 0...hero.pendingPath.length) {
 			var step = hero.pendingPath[i];
-			if (step.map != activeMapIndex) continue;
 			var col = step.cumulativeCost <= hero.movementRemaining ? reachableCol : blockedCol;
-			Font.draw(".", screen, step.x * 16 + 4 - camX, step.y * 16 + 4 - camY, col);
+			if (step.map == activeMapIndex && prevMap == activeMapIndex) {
+					MovementArrowRenderer.renderInCell(screen,
+						step.x * TerrainSprites.tileW - camX,
+						step.y * TerrainSprites.tileH - camY,
+						TerrainSprites.tileW, TerrainSprites.tileH,
+						step.x - prevX, step.y - prevY,
+						col, i < hero.pendingPath.length - 1);
+			}
+			prevMap = step.map;
+			prevX = step.x;
+			prevY = step.y;
 		}
 	}
 
@@ -713,10 +765,10 @@ class Game extends Engine {
 		}
 
 		// Camera viewport rectangle.
-		var vx0 = Std.int(camX / 16);
-		var vy0 = Std.int(camY / 16);
-		var vx1 = Std.int((camX + screen.w - 1) / 16);
-		var vy1 = Std.int((camY + screen.h - 1) / 16);
+		var vx0 = Std.int(camX / TerrainSprites.tileW);
+		var vy0 = Std.int(camY / TerrainSprites.tileH);
+		var vx1 = Std.int((camX + screen.w - 1) / TerrainSprites.tileW);
+		var vy1 = Std.int((camY + screen.h - 1) / TerrainSprites.tileH);
 		if (vx0 < 0) vx0 = 0;
 		if (vy0 < 0) vy0 = 0;
 		if (vx1 >= m.w) vx1 = m.w - 1;
@@ -732,7 +784,7 @@ class Game extends Engine {
 		gpuRenderer.fillRect(rx + rw - 1, ry,          1,  rh, rectCol);
 	}
 
-	static function terrainColor(t:strategy.world.MapTile.TerrainType, passable:Bool):Int {
+	static function terrainColor(t:game.exploration.MapTile.TerrainType, passable:Bool):Int {
 		return switch (t) {
 			case Grass: 0xFF345834;
 			case Dirt:  0xFF6b4a2e;
@@ -749,7 +801,7 @@ class Game extends Engine {
 		}
 	}
 
-	static function objectColor(o:strategy.world.MapObject):Int {
+	static function objectColor(o:game.exploration.MapObject):Int {
 		if (Std.isOfType(o, Town))           return 0xFFFFFFFF;
 		if (Std.isOfType(o, Mine))           return 0xFFFFD700;
 		if (Std.isOfType(o, ResourcePile))   return 0xFFFFFF80;
@@ -759,7 +811,7 @@ class Game extends Engine {
 	}
 
 	function renderHoverTooltip():Void {
-		var t = input.screenToTile(camX, camY);
+		var t = input.screenToTile(camX, camY, TerrainSprites.tileW);
 		var m = world.maps[activeMapIndex];
 		if (!m.inBounds(t.tx, t.ty)) return;
 		var fog = gameState.players[0].fogByMap[activeMapIndex];
@@ -778,7 +830,7 @@ class Game extends Engine {
 		Font.draw(label, screen, x, y, col);
 	}
 
-	static function describeObject(o:strategy.world.MapObject):String {
+	static function describeObject(o:game.exploration.MapObject):String {
 		if (Std.isOfType(o, ResourcePile)) {
 			var p:ResourcePile = cast o;
 			return '${p.amount} ${p.kind.shortName()}';
@@ -817,7 +869,7 @@ class Game extends Engine {
 
 	function renderDebugOverlay():Void {
 		var m = world.maps[activeMapIndex];
-		var t = input.screenToTile(camX, camY);
+		var t = input.screenToTile(camX, camY, TerrainSprites.tileW);
 		var col = Color.get(0, 555, 555, 555);
 		var dim = Color.get(0, 333, 333, 333);
 
@@ -844,7 +896,7 @@ class Game extends Engine {
 		}
 	}
 
-	static function terrainName(t:strategy.world.MapTile.TerrainType):String {
+	static function terrainName(t:game.exploration.MapTile.TerrainType):String {
 		return switch (t) {
 			case Grass: "Grass";
 			case Dirt:  "Dirt";
