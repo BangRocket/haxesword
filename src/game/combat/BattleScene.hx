@@ -130,6 +130,7 @@ class BattleScene {
 		for (u in units) {
 			if (u.side != side || !u.isAlive() || isSpent(u)) continue;
 			var action = BattleAI.choose(u, this);
+			trace('[combat] ai ${u.creature.name} chose ${action}');
 			spent.set(u.id, true);
 			startResolving(action);
 			return true;
@@ -383,6 +384,13 @@ class BattleScene {
 	}
 
 	public function endSideTurn():Void {
+		// If an action preview is open, cancel it first so the player can
+		// always end their turn with a single E press.
+		switch (phase) {
+			case MovePreview(_, _, _, _):
+				cancelPreview();
+			default:
+		}
 		switch (phase) {
 			case SideTurn(side) if (!isAISide(side)):
 				flipSide();

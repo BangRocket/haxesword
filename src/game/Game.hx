@@ -692,9 +692,7 @@ class Game extends Engine {
 			for (tx in x0...x1) {
 				if (tx < 0 || tx >= m.w) continue;
 				if (fog.get(tx, ty) != Fog.UNSEEN) continue;
-				for (qy in 0...2) for (qx in 0...2) {
-					screen.renderSpriteColored(tx * 16 + qx * 8 - camX, ty * 16 + qy * 8 - camY, grassId, blackCol, 0);
-				}
+				game.render.TileFill.fill(screen, tx * 16 - camX, ty * 16 - camY, 16, 16, grassId, blackCol);
 			}
 		}
 	}

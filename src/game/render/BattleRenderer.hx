@@ -48,12 +48,11 @@ class BattleRenderer {
 				}
 				if (x == previewDestX && y == previewDestY) col = previewCol;
 				if (x == scene.hoverCell.x && y == scene.hoverCell.y) col = hoverCol;
-				for (qy in 0...2) for (qx in 0...2) {
-					screen.renderSpriteColored(
-						BattleScene.ORIGIN_X + x * BattleGrid.CELL + qx * 8,
-						BattleScene.ORIGIN_Y + y * BattleGrid.CELL + qy * 8,
-						grassId, col, 0);
-				}
+				TileFill.fill(screen,
+					BattleScene.ORIGIN_X + x * BattleGrid.CELL,
+					BattleScene.ORIGIN_Y + y * BattleGrid.CELL,
+					BattleGrid.CELL, BattleGrid.CELL,
+					grassId, col);
 			}
 		}
 
@@ -185,11 +184,7 @@ class BattleRenderer {
 		var bgCol = Color.get(0, 110, 110, 110);
 		var w = 80;
 		var rows = scene.actionMenu.length;
-		for (i in 0...rows) {
-			for (qx in 0...10) {
-				screen.renderSpriteColored(origin.x + qx * 8, origin.y + i * MENU_ROW_H, bgGrass, bgCol, 0);
-			}
-		}
+		TileFill.fill(screen, origin.x, origin.y, w, rows * MENU_ROW_H, bgGrass, bgCol);
 		for (i in 0...rows) {
 			var label = labelFor(scene.actionMenu[i]);
 			var rowCol = (i == hoverIdx) ? hi : col;
