@@ -514,14 +514,21 @@ class Game extends Engine {
 			return;
 		}
 
-		if (input.leftClick.clicked) {
-			var cc = battle.pixelToCell(input.mouseX, input.mouseY);
-			battle.commitClick(cc.x, cc.y);
+		if (input.rightClick.clicked) {
+			battle.cancelPreview();
 		}
-		if (input.combatWait.clicked)    battle.commitWait();
-		if (input.combatDefend.clicked)  battle.commitDefend();
+
+		if (input.leftClick.clicked) {
+			var menuIdx = game.render.BattleRenderer.hitTestActionMenu(battle, input.mouseX, input.mouseY);
+			if (menuIdx >= 0) {
+				battle.pickActionMenu(menuIdx);
+			} else {
+				var cc = battle.pixelToCell(input.mouseX, input.mouseY);
+				battle.commitClick(cc.x, cc.y);
+			}
+		}
 		if (input.combatSpell.clicked)   battle.toggleSpellMode();
-		if (input.combatEndTurn.clicked) battle.commitSkip();
+		if (input.combatEndTurn.clicked) battle.endSideTurn();
 
 		battle.tick();
 	}
@@ -531,7 +538,7 @@ class Game extends Engine {
 
 		if (battle != null) {
 			screen.clear(0xFF101418);
-			BattleRenderer.render(battle, screen);
+			BattleRenderer.render(battle, screen, input.mouseX, input.mouseY);
 		} else if (menu != null) {
 			menu.render(screen);
 		} else if (gameWinner != null) {

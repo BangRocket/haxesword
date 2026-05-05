@@ -4,6 +4,21 @@ import game.combat.Army;
 import game.combat.CreatureStack;
 import game.exploration.Hero;
 
+/**
+ * Advance Wars-flavored combat scene:
+ * - One side acts at a time. On the human's turn the player can pick
+ *   any of their non-spent units in any order.
+ * - Click a friendly unit to select it and see overlays.
+ * - Click a destination cell (or an enemy) to enter MovePreview — the
+ *   action menu opens with Attack / Wait / Cancel rows. The action
+ *   is NOT committed until a row is picked. Right-click cancels.
+ * - Once committed the unit is "spent" for this side-turn. Press E
+ *   to end the side-turn early; AI then plays.
+ *
+ * HoMM3-style retaliation, defending bonus, and shooter shots are
+ * preserved; per-round flags reset when a full round (both sides)
+ * completes.
+ */
 class BattleScene {
 	public static inline var ORIGIN_X = 8;
 	public static inline var ORIGIN_Y = 24;
@@ -12,15 +27,13 @@ class BattleScene {
 
 	public var grid:BattleGrid;
 	public var units:Array<BattleUnit>;
-	public var initiative:Initiative;
+	public var initiative:Initiative; // kept for round numbering / spell ticks
 	public var phase:BattlePhase;
 	public var activeOverlay:CellOverlay;
-	// Phase 15: when both sides are AI the scene plays out automatically
-	// and the engine auto-dismisses the result screen.
+
 	public var isAttackerAI:Bool = false;
 	public var isDefenderAI:Bool = true;
-	// Phase 17 spell vertical slice — track each side's hero, mana,
-	// and whether they've cast this round.
+
 	public var attackerHero:Hero;
 	public var defenderHero:Hero;
 	public var attackerMana:Int = 0;
@@ -28,25 +41,33 @@ class BattleScene {
 	public var attackerCastThisRound:Bool = false;
 	public var defenderCastThisRound:Bool = false;
 	public var spellMode:Bool = false;
-	public var lastRoundSeen:Int = 1;
+
 	public var hoverCell:Cell = {x: -1, y: -1};
 	public var animTimer:Int = 0;
 	public var aiDelay:Int = 0;
 	public var lastResolutionLog:String = "Battle joined.";
 	public var rngSeed:Float = 0.123456;
 
+	public var roundNumber:Int = 1;
+	public var currentSide:Side = Attacker;
+	public var spent:Map<Int, Bool> = new Map();
+	public var selectedUnit:BattleUnit = null;
+	public var actionMenu:Array<ActionMenuItem> = [];
+
 	public function new(req:CombatRequest) {
 		grid = new BattleGrid();
 		units = [];
 		deploy(req);
 		initiative = new Initiative(units);
-		phase = Deploying;
 		attackerHero = req.attackerHero;
 		defenderHero = req.defenderHero;
 		attackerMana = attackerHero != null ? attackerHero.mana : 0;
 		defenderMana = defenderHero != null ? defenderHero.mana : 0;
 		Spells.init();
-		beginNextActorTurn();
+		// Attacker always opens.
+		currentSide = Attacker;
+		phase = SideTurn(Attacker);
+		if (isAttackerAI) aiDelay = AI_DELAY_TICKS;
 	}
 
 	function deploy(req:CombatRequest):Void {
@@ -75,54 +96,64 @@ class BattleScene {
 		}
 	}
 
-	public inline function isAI(u:BattleUnit):Bool {
-		return u.side == Attacker ? isAttackerAI : isDefenderAI;
+	public inline function isAISide(side:Side):Bool {
+		return side == Attacker ? isAttackerAI : isDefenderAI;
 	}
 	public inline function bothSidesAI():Bool return isAttackerAI && isDefenderAI;
+	public inline function isSpent(u:BattleUnit):Bool return spent.exists(u.id);
+
+	// -------- main tick --------
 
 	public function tick():Void {
 		switch (phase) {
-			case AwaitingAction(unit):
-				if (!unit.isAlive()) {
-					initiative.advance();
-					beginNextActorTurn();
-					return;
-				}
-				if (isAI(unit)) {
+			case SideTurn(side):
+				if (isAISide(side)) {
 					if (aiDelay > 0) { aiDelay--; return; }
-					var action = BattleAI.choose(unit, this);
-					startResolving(action);
+					if (!processOneAIUnit(side)) {
+						flipSide();
+					}
 				}
 			case ResolvingAction(action):
 				if (animTimer > 0) animTimer--;
 				if (animTimer <= 0) {
 					applyAction(action);
-					initiative.advance();
-					beginNextActorTurn();
+					var w = checkWinner();
+					if (w != null) { phase = Resolved(w); return; }
+					phase = SideTurn(currentSide);
+					if (isAISide(currentSide)) aiDelay = AI_DELAY_TICKS;
 				}
-			case Resolved(_), Deploying:
+			case Resolved(_), Deploying, MovePreview(_, _, _, _):
 		}
 	}
 
-	function beginNextActorTurn():Void {
-		while (!initiative.isEmpty() && !initiative.current().isAlive()) initiative.advance();
-		if (initiative.isEmpty()) initiative.startRound(units);
-		while (!initiative.isEmpty() && !initiative.current().isAlive()) initiative.advance();
-		// Reset per-round flags when initiative ticks over to a new round.
-		if (initiative.roundNumber != lastRoundSeen) {
+	function processOneAIUnit(side:Side):Bool {
+		for (u in units) {
+			if (u.side != side || !u.isAlive() || isSpent(u)) continue;
+			var action = BattleAI.choose(u, this);
+			spent.set(u.id, true);
+			startResolving(action);
+			return true;
+		}
+		return false;
+	}
+
+	function flipSide():Void {
+		spent = new Map();
+		spellMode = false;
+		selectedUnit = null;
+		activeOverlay = null;
+		actionMenu = [];
+		if (currentSide == Attacker) {
+			currentSide = Defender;
+		} else {
+			currentSide = Attacker;
+			roundNumber++;
 			attackerCastThisRound = false;
 			defenderCastThisRound = false;
-			lastRoundSeen = initiative.roundNumber;
+			for (u in units) u.retaliationsLeft = 1;
 		}
-		spellMode = false;
-
-		var w = checkWinner();
-		if (w != null) { phase = Resolved(w); return; }
-
-		var u = initiative.current();
-		activeOverlay = CellOverlay.compute(u, grid);
-		aiDelay = isAI(u) ? AI_DELAY_TICKS : 0;
-		phase = AwaitingAction(u);
+		phase = SideTurn(currentSide);
+		if (isAISide(currentSide)) aiDelay = AI_DELAY_TICKS;
 	}
 
 	function startResolving(a:BattleAction):Void {
@@ -188,15 +219,9 @@ class BattleScene {
 	public inline function isResolved():Bool return switch (phase) { case Resolved(_): true; default: false; };
 	public function winner():Null<Side> return switch (phase) { case Resolved(w): w; default: null; };
 
-	/**
-	 * After a battle resolves, collect surviving stacks per side. Phase 11
-	 * uses this to push survivors back into the hero's army and remove the
-	 * defeated wandering stack from the map.
-	 */
 	public function buildResult():CombatResult {
 		var attackerStacks:Array<CreatureStack> = [];
 		var defenderStacks:Array<CreatureStack> = [];
-		// XP gained by the winning side equals total HP of slain enemies.
 		var attackerXp = 0;
 		var defenderXp = 0;
 		for (u in units) {
@@ -204,7 +229,6 @@ class BattleScene {
 				var bucket = u.side == Attacker ? attackerStacks : defenderStacks;
 				bucket.push(new CreatureStack(u.creature, u.count));
 			} else {
-				// XP credited to the OTHER side per slain creature.
 				if (u.side == Attacker) defenderXp += u.creature.hp * (u.creature.tier);
 				else                    attackerXp += u.creature.hp * (u.creature.tier);
 			}
@@ -214,75 +238,154 @@ class BattleScene {
 			attackerXp, defenderXp);
 	}
 
+	// -------- player-side input --------
+
 	public function setHover(cellX:Int, cellY:Int):Void {
 		hoverCell = {x: cellX, y: cellY};
 	}
 
 	public function commitClick(cellX:Int, cellY:Int):Void {
+		if (!grid.inBounds(cellX, cellY)) return;
 		switch (phase) {
-			case AwaitingAction(unit) if (!isAI(unit)):
-				if (!grid.inBounds(cellX, cellY)) return;
-				var idx = grid.cellIndex(cellX, cellY);
-				var t = grid.unitAt(cellX, cellY);
+			case SideTurn(side) if (!isAISide(side)):
+				handleSelectionClick(cellX, cellY);
+			case MovePreview(_, _, _, _):
+				// Action-menu clicks are routed from BattleRenderer/Game via pickActionMenu.
+			default:
+		}
+	}
 
-				// Spell mode short-circuits movement: click an enemy to cast.
-				if (spellMode && t != null && t.side != unit.side && t.isAlive()) {
-					castMagicArrow(unit.side, t);
-					return;
+	function handleSelectionClick(cx:Int, cy:Int):Void {
+		var t = grid.unitAt(cx, cy);
+
+		// Spell mode: any click on an enemy unit casts the active spell.
+		if (spellMode && t != null && t.side != currentSide && t.isAlive()) {
+			castMagicArrow(currentSide, t);
+			return;
+		}
+
+		// Pick / switch a friendly unit.
+		if (t != null && t.side == currentSide && t.isAlive() && !isSpent(t)) {
+			selectedUnit = t;
+			activeOverlay = CellOverlay.compute(t, grid);
+			return;
+		}
+
+		if (selectedUnit == null || isSpent(selectedUnit)) return;
+
+		// Shooter clicks an enemy in range → direct shoot, no preview reposition.
+		if (t != null && t.side != currentSide && t.isAlive()
+			&& selectedUnit.creature.isShooter && selectedUnit.shotsLeft > 0
+			&& activeOverlay.attackableFromHere[grid.cellIndex(cx, cy)]) {
+			spent.set(selectedUnit.id, true);
+			var fired = selectedUnit;
+			selectedUnit = null;
+			startResolving(Shoot(fired, t));
+			return;
+		}
+
+		var idx = grid.cellIndex(cx, cy);
+
+		// Click an enemy that's already adjacent → preview an in-place strike.
+		if (t != null && t.side != currentSide && t.isAlive()
+			&& activeOverlay.attackableFromHere[idx]) {
+			beginPreview(selectedUnit, selectedUnit.x, selectedUnit.y, t);
+			return;
+		}
+
+		// Click an enemy reachable via move-then-strike.
+		if (t != null && t.side != currentSide && t.isAlive()
+			&& activeOverlay.attackableFromMove[idx]) {
+			var approach = activeOverlay.optimalApproachCell[idx];
+			var ax = approach % BattleGrid.W;
+			var ay = Std.int(approach / BattleGrid.W);
+			beginPreview(selectedUnit, ax, ay, t);
+			return;
+		}
+
+		// Click an empty reachable tile → preview a plain move.
+		if (t == null && activeOverlay.reachable[idx]) {
+			beginPreview(selectedUnit, cx, cy, null);
+			return;
+		}
+	}
+
+	function beginPreview(unit:BattleUnit, dx:Int, dy:Int, target:BattleUnit):Void {
+		phase = MovePreview(unit, dx, dy, target);
+		buildActionMenu(unit, dx, dy, target);
+	}
+
+	function buildActionMenu(unit:BattleUnit, dx:Int, dy:Int, primaryTarget:BattleUnit):Void {
+		actionMenu = [];
+		// All adjacent enemies of dest are valid melee targets.
+		for (n in BattleGrid.NEIGHBORS) {
+			var nx = dx + n.dx, ny = dy + n.dy;
+			var t = grid.unitAt(nx, ny);
+			if (t != null && t.side != unit.side && t.isAlive()) {
+				actionMenu.push(AttackTarget(t));
+			}
+		}
+		// If primaryTarget was set but isn't currently in the list (e.g.
+		// the optimal-approach cell already covered it), no-op since we'd
+		// have caught it via NEIGHBORS scan above.
+		actionMenu.push(WaitHere);
+		actionMenu.push(DefendHere);
+		actionMenu.push(CancelPreview);
+	}
+
+	public function pickActionMenu(idx:Int):Void {
+		if (idx < 0 || idx >= actionMenu.length) return;
+		switch (phase) {
+			case MovePreview(unit, dx, dy, _):
+				switch (actionMenu[idx]) {
+					case AttackTarget(t):
+						var path = (dx == unit.x && dy == unit.y) ? [] : [{x: dx, y: dy}];
+						spent.set(unit.id, true);
+						selectedUnit = null;
+						actionMenu = [];
+						startResolving(MoveAndAttack(unit, path, t));
+					case WaitHere:
+						var path = (dx == unit.x && dy == unit.y) ? [] : [{x: dx, y: dy}];
+						spent.set(unit.id, true);
+						selectedUnit = null;
+						actionMenu = [];
+						startResolving(Move(unit, path));
+					case DefendHere:
+						// Move first if dest differs, then defend. Defend here is the
+						// HoMM3-style "+def for the round" — useful even from a fresh
+						// position. We commit a Move + flip defending in applyAction's
+						// Defend branch, but Defend(unit) in our enum doesn't carry a
+						// move, so fold the move into a Move action and toggle defending
+						// directly instead.
+						if (dx != unit.x || dy != unit.y) {
+							grid.moveUnit(unit, dx, dy, unit.facing);
+						}
+						unit.defending = true;
+						spent.set(unit.id, true);
+						selectedUnit = null;
+						actionMenu = [];
+						lastResolutionLog = '${unit.creature.name} moves and defends';
+						phase = SideTurn(currentSide);
+					case CancelPreview:
+						cancelPreview();
 				}
-
-				if (t != null && t.side != unit.side && t.isAlive()) {
-					if (unit.creature.isShooter && unit.shotsLeft > 0 && activeOverlay.attackableFromHere[idx]) {
-						startResolving(Shoot(unit, t));
-						return;
-					}
-					if (activeOverlay.attackableFromHere[idx]) {
-						startResolving(MoveAndAttack(unit, [], t));
-						return;
-					}
-					if (activeOverlay.attackableFromMove[idx]) {
-						var approach = activeOverlay.optimalApproachCell[idx];
-						var ax = approach % BattleGrid.W;
-						var ay = Std.int(approach / BattleGrid.W);
-						startResolving(MoveAndAttack(unit, [{x: ax, y: ay}], t));
-						return;
-					}
-				} else if (t == null && activeOverlay.reachable[idx]) {
-					startResolving(Move(unit, [{x: cellX, y: cellY}]));
-				}
 			default:
 		}
 	}
 
-	public function commitWait():Void {
+	public function cancelPreview():Void {
 		switch (phase) {
-			case AwaitingAction(unit) if (!isAI(unit) && !unit.waited):
-				initiative.moveCurrentToEnd();
-				lastResolutionLog = '${unit.creature.name} waits';
-				beginNextActorTurn();
+			case MovePreview(_, _, _, _):
+				phase = SideTurn(currentSide);
+				actionMenu = [];
 			default:
 		}
 	}
 
-	public function commitDefend():Void {
+	public function endSideTurn():Void {
 		switch (phase) {
-			case AwaitingAction(unit) if (!isAI(unit)):
-				startResolving(Defend(unit));
-			default:
-		}
-	}
-
-	/** End the active unit's turn with no other effect. Different from
-	  * Defend (which sets the defending flag) and Wait (which reorders to
-	  * end of round) — useful when the player has already cast a spell
-	  * and just wants to pass. */
-	public function commitSkip():Void {
-		switch (phase) {
-			case AwaitingAction(unit) if (!isAI(unit)):
-				lastResolutionLog = '${unit.creature.name} ends turn';
-				spellMode = false;
-				initiative.advance();
-				beginNextActorTurn();
+			case SideTurn(side) if (!isAISide(side)):
+				flipSide();
 			default:
 		}
 	}
@@ -290,8 +393,8 @@ class BattleScene {
 	/** Toggle spell-mode for the active human side. Next click selects target. */
 	public function toggleSpellMode():Void {
 		switch (phase) {
-			case AwaitingAction(unit) if (!isAI(unit)):
-				if (!canCast(unit.side)) return;
+			case SideTurn(side) if (!isAISide(side)):
+				if (!canCast(side)) return;
 				spellMode = !spellMode;
 			default:
 				spellMode = false;
@@ -328,16 +431,17 @@ class BattleScene {
 
 	public function previewAction(cellX:Int, cellY:Int):Null<DamageForecast> {
 		switch (phase) {
-			case AwaitingAction(unit) if (!isAI(unit)):
+			case SideTurn(side) if (!isAISide(side)):
+				if (selectedUnit == null) return null;
 				if (!grid.inBounds(cellX, cellY)) return null;
 				var idx = grid.cellIndex(cellX, cellY);
 				var t = grid.unitAt(cellX, cellY);
-				if (t == null || t.side == unit.side || !t.isAlive()) return null;
-				if (unit.creature.isShooter && unit.shotsLeft > 0 && activeOverlay.attackableFromHere[idx]) {
-					return DamageForecast.preview(Shoot(unit, t), this);
+				if (t == null || t.side == selectedUnit.side || !t.isAlive()) return null;
+				if (selectedUnit.creature.isShooter && selectedUnit.shotsLeft > 0 && activeOverlay.attackableFromHere[idx]) {
+					return DamageForecast.preview(Shoot(selectedUnit, t), this);
 				}
 				if (activeOverlay.attackableFromHere[idx] || activeOverlay.attackableFromMove[idx]) {
-					return DamageForecast.preview(MoveAndAttack(unit, [], t), this);
+					return DamageForecast.preview(MoveAndAttack(selectedUnit, [], t), this);
 				}
 			default:
 		}
@@ -345,7 +449,13 @@ class BattleScene {
 	}
 
 	public inline function pixelToCell(px:Int, py:Int):Cell {
-		// Math.floor so clicks just above/left of the grid go negative instead of clamping to 0.
 		return {x: Math.floor((px - ORIGIN_X) / BattleGrid.CELL), y: Math.floor((py - ORIGIN_Y) / BattleGrid.CELL)};
 	}
+}
+
+enum ActionMenuItem {
+	AttackTarget(target:BattleUnit);
+	WaitHere;
+	DefendHere;
+	CancelPreview;
 }
