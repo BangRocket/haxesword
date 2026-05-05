@@ -5,35 +5,19 @@ class BattleAI {
 		var grid = scene.grid;
 		var overlay = CellOverlay.compute(unit, grid);
 
-		// Shooter prefers to shoot.
-		if (unit.creature.isShooter && unit.shotsLeft > 0) {
-			var best:BattleUnit = null;
-			var bestKills = -1;
-			for (t in grid.occupants) {
-				if (t == null || t.side == unit.side || !t.isAlive()) continue;
-				var f = DamageForecast.preview(Shoot(unit, t), scene);
-				if (f.killsMid > bestKills) { bestKills = f.killsMid; best = t; }
-			}
-			if (best != null) return Shoot(unit, best);
-		}
-
-		// Reachable melee target with highest expected kills.
+		// Attack the reachable target with the highest expected HP damage.
 		var bestTarget:BattleUnit = null;
-		var bestKills = -1;
+		var bestDamage = -1;
 		for (t in grid.occupants) {
 			if (t == null || t.side == unit.side || !t.isAlive()) continue;
 			var ti = grid.cellIndex(t.x, t.y);
 			if (!overlay.attackableFromMove[ti] && !overlay.attackableFromHere[ti]) continue;
-			var f = DamageForecast.preview(MoveAndAttack(unit, [], t), scene);
-			if (f.killsMid > bestKills) { bestKills = f.killsMid; bestTarget = t; }
+			var path = pathForTarget(unit, overlay, grid, t);
+			var f = DamageForecast.preview(MoveAndAttack(unit, path, t), scene);
+			if (f.midDamage > bestDamage) { bestDamage = f.midDamage; bestTarget = t; }
 		}
 		if (bestTarget != null) {
-			var ti = grid.cellIndex(bestTarget.x, bestTarget.y);
-			var path:Array<Cell> = [];
-			if (overlay.attackableFromMove[ti] && !overlay.attackableFromHere[ti]) {
-				var approach = overlay.optimalApproachCell[ti];
-				path = [{x: approach % BattleGrid.W, y: Std.int(approach / BattleGrid.W)}];
-			}
+			var path = pathForTarget(unit, overlay, grid, bestTarget);
 			return MoveAndAttack(unit, path, bestTarget);
 		}
 
@@ -60,5 +44,24 @@ class BattleAI {
 			}
 		}
 		return Defend(unit);
+	}
+
+	static function pathForTarget(unit:BattleUnit, overlay:CellOverlay, grid:BattleGrid, target:BattleUnit):Array<Cell> {
+		var ti = grid.cellIndex(target.x, target.y);
+		if (!overlay.attackableFromMove[ti] || overlay.attackableFromHere[ti]) return [];
+		var approach = overlay.optimalApproachCell[ti];
+		return pathTo(overlay, approach);
+	}
+
+	static function pathTo(overlay:CellOverlay, target:Int):Array<Cell> {
+		var path:Array<Cell> = [];
+		var idx = target;
+		while (idx >= 0) {
+			var prev = overlay.predecessor[idx];
+			if (prev < 0) break;
+			path.unshift({x: idx % BattleGrid.W, y: Std.int(idx / BattleGrid.W)});
+			idx = prev;
+		}
+		return path;
 	}
 }

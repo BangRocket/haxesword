@@ -94,10 +94,10 @@ class BattleRenderer {
 			case SideTurn(side):
 				'${side == Attacker ? "Attacker" : "Defender"} turn'
 				+ (scene.selectedUnit != null
-					? '  -  ${scene.selectedUnit.creature.name} (${scene.selectedUnit.count}) selected'
+					? '  -  ${scene.selectedUnit.tacticalName()} ${scene.selectedUnit.visualHp()}HP selected'
 					: "");
 			case MovePreview(unit, dx, dy, _):
-				'${unit.creature.name} -> (${dx},${dy})  pick action';
+				'${unit.tacticalName()} -> (${dx},${dy})  pick action';
 			case ResolvingAction(_): "...resolving";
 			case Resolved(w): w == Attacker ? "ATTACKER WINS - Enter to dismiss" : "DEFENDER WINS - Enter to dismiss";
 			case Deploying: "deploying...";
@@ -121,10 +121,10 @@ class BattleRenderer {
 				if (scene.selectedUnit != null && grid.inBounds(scene.hoverCell.x, scene.hoverCell.y)) {
 					var f = scene.previewAction(scene.hoverCell.x, scene.hoverCell.y);
 					if (f != null) {
-						Font.draw('Dmg ${f.minDamage}-${f.maxDamage}  Kill ${f.killsMin}-${f.killsMax} (avg ${f.killsMid})',
+						Font.draw('Dmg ${f.minDamage}-${f.maxDamage}HP  Target ${f.defenderHpAfterMax}-${f.defenderHpAfterMin}HP (avg ${f.defenderHpAfterMid})',
 							screen, 0, screen.h - 32, col);
 						if (f.willTriggerRetaliation) {
-							Font.draw('Counter ${f.counterMinDamage}-${f.counterMaxDamage}  Kill ${f.counterKillsMin}-${f.counterKillsMax}',
+							Font.draw('Counter ${f.counterMinDamage}-${f.counterMaxDamage}HP  Attacker ${f.attackerHpAfterCounterMax}-${f.attackerHpAfterCounterMin}HP',
 								screen, 0, screen.h - 24, dim);
 						}
 					}
@@ -245,7 +245,7 @@ class BattleRenderer {
 	}
 
 	static function renderUnit(scene:BattleScene, screen:Screen, u:BattleUnit, px:Int, py:Int):Void {
-		var letter = u.creature.name.charAt(0);
+		var letter = u.tacticalName().charAt(0);
 		var brightAttacker = Color.get(-1, 145, 145, 145);
 		var brightDefender = Color.get(-1, 511, 511, 511);
 		var spentAttacker  = Color.get(-1, 122, 122, 122);
@@ -254,7 +254,7 @@ class BattleRenderer {
 			? (scene.isSpent(u) ? spentAttacker : brightAttacker)
 			: (scene.isSpent(u) ? spentDefender : brightDefender);
 		Font.draw(letter, screen, px + 4, py + 1, col);
-		Font.draw('${u.count}', screen, px, py + 9, col);
+		Font.draw('${u.visualHp()}', screen, px, py + 9, col);
 	}
 
 	static inline function isSlidingUnit(scene:BattleScene, u:BattleUnit):Bool {
@@ -394,7 +394,7 @@ class BattleRenderer {
 
 	static function labelFor(item:ActionMenuItem):String {
 		return switch (item) {
-			case AttackTarget(t): 'Attack ${t.creature.name}';
+			case AttackTarget(t): 'Attack ${t.tacticalName()}';
 			case WaitHere:        "Wait";
 			case DefendHere:      "Defend (+def)";
 			case CancelPreview:   "Cancel";

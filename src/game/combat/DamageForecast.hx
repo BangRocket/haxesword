@@ -4,13 +4,14 @@ class DamageForecast {
 	public var minDamage:Int = 0;
 	public var maxDamage:Int = 0;
 	public var midDamage:Int = 0;
-	public var killsMin:Int = 0;
-	public var killsMax:Int = 0;
-	public var killsMid:Int = 0;
+	public var defenderHpAfterMin:Int = 0;
+	public var defenderHpAfterMax:Int = 0;
+	public var defenderHpAfterMid:Int = 0;
 	public var counterMinDamage:Int = 0;
 	public var counterMaxDamage:Int = 0;
-	public var counterKillsMin:Int = 0;
-	public var counterKillsMax:Int = 0;
+	public var counterMidDamage:Int = 0;
+	public var attackerHpAfterCounterMin:Int = 0;
+	public var attackerHpAfterCounterMax:Int = 0;
 	public var willTriggerRetaliation:Bool = false;
 
 	public function new() {}
@@ -18,42 +19,60 @@ class DamageForecast {
 	public static function preview(action:BattleAction, scene:BattleScene):DamageForecast {
 		var f = new DamageForecast();
 		switch (action) {
-			case MoveAndAttack(unit, _, target):
-				computePair(f, unit, target);
-				if (target.retaliationsLeft > 0 && target.isAlive()) {
+			case MoveAndAttack(unit, path, target):
+				var attackDistance = distanceAfterPath(unit, path, target);
+				computePair(f, unit, target, scene.terrainProfile);
+				var attackWasDirect = !TacticalUnitDefs.get(unit.unitType).indirect;
+				if (TacticalDamageModel.canCounter(unit.unitType, target.unitType, attackDistance, attackWasDirect, f.defenderHpAfterMid, target.ammo)) {
 					f.willTriggerRetaliation = true;
 					var c = new DamageForecast();
-					computePair(c, target, unit);
+					computePair(c, target, unit, scene.terrainProfile);
 					f.counterMinDamage = c.minDamage;
 					f.counterMaxDamage = c.maxDamage;
-					f.counterKillsMin = c.killsMin;
-					f.counterKillsMax = c.killsMax;
+					f.counterMidDamage = c.midDamage;
+					f.attackerHpAfterCounterMin = clampHp(unit.internalHp - f.counterMinDamage);
+					f.attackerHpAfterCounterMax = clampHp(unit.internalHp - f.counterMaxDamage);
 				}
 			case Shoot(unit, target):
-				computePair(f, unit, target);
+				computePair(f, unit, target, scene.terrainProfile);
 			default:
 		}
 		return f;
 	}
 
-	static function computePair(out:DamageForecast, atk:BattleUnit, def:BattleUnit):Void {
-		var baseMin = atk.creature.damageMin * atk.count;
-		var baseMax = atk.creature.damageMax * atk.count;
-		var baseMid = Std.int((baseMin + baseMax) / 2);
-		var defStat = def.creature.defense + (def.defending ? Std.int(def.creature.defense / 5 + 1) : 0);
-		out.minDamage = DamageModel.applyAtkDef(baseMin, atk.creature.attack, defStat);
-		out.maxDamage = DamageModel.applyAtkDef(baseMax, atk.creature.attack, defStat);
-		out.midDamage = DamageModel.applyAtkDef(baseMid, atk.creature.attack, defStat);
-		out.killsMin = killsFor(out.minDamage, def);
-		out.killsMid = killsFor(out.midDamage, def);
-		out.killsMax = killsFor(out.maxDamage, def);
+	static function computePair(out:DamageForecast, atk:BattleUnit, def:BattleUnit, terrain:TerrainProfile):Void {
+		out.minDamage = damage(atk, def, terrain, 0);
+		out.maxDamage = damage(atk, def, terrain, 9);
+		out.midDamage = damage(atk, def, terrain, 4);
+		out.defenderHpAfterMin = clampHp(def.internalHp - out.minDamage);
+		out.defenderHpAfterMax = clampHp(def.internalHp - out.maxDamage);
+		out.defenderHpAfterMid = clampHp(def.internalHp - out.midDamage);
 	}
 
-	static function killsFor(damage:Int, def:BattleUnit):Int {
-		var hpPool = (def.count - 1) * def.creature.hp + def.topHp;
-		if (damage >= hpPool) return def.count;
-		var afterTop = damage - def.topHp;
-		if (afterTop < 0) return 0;
-		return 1 + Std.int(afterTop / def.creature.hp);
+	static function clampHp(value:Int):Int {
+		return value < 0 ? 0 : value;
+	}
+
+	static function damage(atk:BattleUnit, def:BattleUnit, terrain:TerrainProfile, luck:Int):Int {
+		return TacticalDamageModel.calculateDamage({
+			attackerType: atk.unitType,
+			attackerHp: atk.internalHp,
+			attackerAmmo: atk.ammo,
+			defenderType: def.unitType,
+			defenderHp: def.internalHp,
+			terrain: terrain,
+			luck: luck
+		});
+	}
+
+	static function distanceAfterPath(unit:BattleUnit, path:Array<Cell>, target:BattleUnit):Int {
+		var sx = unit.x;
+		var sy = unit.y;
+		if (path != null && path.length > 0) {
+			var dest = path[path.length - 1];
+			sx = dest.x;
+			sy = dest.y;
+		}
+		return Std.int(Math.abs(target.x - sx) + Math.abs(target.y - sy));
 	}
 }

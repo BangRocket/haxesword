@@ -19,7 +19,6 @@ class Initiative {
 
 	public function startRound(allUnits:Array<BattleUnit>):Void {
 		for (u in allUnits) {
-			u.retaliationsLeft = 1;
 			u.hasActedThisRound = false;
 			u.waited = false;
 			u.defending = false;
@@ -38,7 +37,9 @@ class Initiative {
 
 	static function sortQueue(units:Array<BattleUnit>):Array<BattleUnit> {
 		units.sort((a, b) -> {
-			if (a.creature.speed != b.creature.speed) return b.creature.speed - a.creature.speed;
+			var aMove = TacticalUnitDefs.get(a.unitType).move;
+			var bMove = TacticalUnitDefs.get(b.unitType).move;
+			if (aMove != bMove) return bMove - aMove;
 			if (a.side != b.side) return a.side == Attacker ? -1 : 1;
 			return a.id - b.id;
 		});

@@ -3,6 +3,7 @@ package game.combat;
 import game.combat.Army;
 import game.combat.CreatureStack;
 import game.exploration.Hero;
+import game.exploration.MapTile.TerrainType;
 
 /**
  * Advance Wars-flavored combat scene:
@@ -30,6 +31,7 @@ class BattleScene {
 	public var initiative:Initiative; // kept for round numbering / spell ticks
 	public var phase:BattlePhase;
 	public var activeOverlay:CellOverlay;
+	public var terrainProfile:TerrainProfile;
 
 	public var isAttackerAI:Bool = false;
 	public var isDefenderAI:Bool = true;
@@ -58,6 +60,7 @@ class BattleScene {
 	public function new(req:CombatRequest) {
 		grid = new BattleGrid();
 		units = [];
+		terrainProfile = terrainProfileFor(req.terrain);
 		deploy(req);
 		initiative = new Initiative(units);
 		attackerHero = req.attackerHero;
@@ -69,6 +72,16 @@ class BattleScene {
 		currentSide = Attacker;
 		phase = SideTurn(Attacker);
 		if (isAttackerAI) aiDelay = AI_DELAY_TICKS;
+	}
+
+	function terrainProfileFor(terrain:TerrainType):TerrainProfile {
+		return switch (terrain) {
+			case Road, Dirt: TerrainProfile.road();
+			case Rock, Rough: new TerrainProfile("Rough", 2);
+			case Sand, Snow, Swamp: new TerrainProfile("Difficult", 1);
+			case Water: new TerrainProfile("Water", 0);
+			default: TerrainProfile.plain();
+		}
 	}
 
 	function deploy(req:CombatRequest):Void {
@@ -155,7 +168,6 @@ class BattleScene {
 			roundNumber++;
 			attackerCastThisRound = false;
 			defenderCastThisRound = false;
-			for (u in units) u.retaliationsLeft = 1;
 		}
 		phase = SideTurn(currentSide);
 		if (isAISide(currentSide)) aiDelay = AI_DELAY_TICKS;
@@ -213,15 +225,16 @@ class BattleScene {
 					var dest = path[path.length - 1];
 					grid.moveUnit(unit, dest.x, dest.y, unit.facing);
 				}
-				lastResolutionLog = '${unit.creature.name} moves';
+				lastResolutionLog = '${unit.tacticalName()} moves';
 			case MoveAndAttack(unit, path, target):
 				if (path.length > 0) {
 					var dest = path[path.length - 1];
 					grid.moveUnit(unit, dest.x, dest.y, unit.facing);
 				}
+				var attackWasDirect = !TacticalUnitDefs.get(unit.unitType).indirect;
+				var distance = manhattan(unit, target);
 				resolveStrike(unit, target);
-				if (target.isAlive() && target.retaliationsLeft > 0) {
-					target.retaliationsLeft--;
+				if (TacticalDamageModel.canCounter(unit.unitType, target.unitType, distance, attackWasDirect, target.internalHp, target.ammo)) {
 					resolveStrike(target, unit);
 				}
 			case MoveAndDefend(unit, path):
@@ -230,15 +243,14 @@ class BattleScene {
 					grid.moveUnit(unit, dest.x, dest.y, unit.facing);
 				}
 				unit.defending = true;
-				lastResolutionLog = '${unit.creature.name} moves and defends';
+				lastResolutionLog = '${unit.tacticalName()} moves and defends';
 			case Shoot(attacker, target):
-				attacker.shotsLeft--;
 				resolveStrike(attacker, target);
 			case Wait(unit):
-				lastResolutionLog = '${unit.creature.name} waits';
+				lastResolutionLog = '${unit.tacticalName()} waits';
 			case Defend(unit):
 				unit.defending = true;
-				lastResolutionLog = '${unit.creature.name} defends';
+				lastResolutionLog = '${unit.tacticalName()} defends';
 		}
 	}
 
@@ -248,12 +260,26 @@ class BattleScene {
 			rngSeed = (rngSeed * 9301.0 + 49297.0) % 233280.0;
 			return rngSeed / 233280.0;
 		};
-		var r = DamageModel.rollMelee(attacker, defender, rngFn);
-		defender.count -= r.killed;
-		if (defender.count < 0) defender.count = 0;
-		defender.topHp = r.defenderTopHpAfter;
+		var damage = TacticalDamageModel.calculateDamage({
+			attackerType: attacker.unitType,
+			attackerHp: attacker.internalHp,
+			attackerAmmo: attacker.ammo,
+			defenderType: defender.unitType,
+			defenderHp: defender.internalHp,
+			terrain: terrainProfile,
+			luck: Std.int(rngFn() * 10)
+		});
+		if (TacticalDamageModel.weaponUsesPrimaryAmmo(attacker.unitType, defender.unitType, attacker.ammo)) {
+			attacker.ammo--;
+			if (attacker.ammo < 0) attacker.ammo = 0;
+		}
+		defender.applyHpDamage(damage);
 		if (!defender.isAlive()) grid.removeUnit(defender);
-		lastResolutionLog = '${attacker.creature.name} (${attacker.count}) hits ${defender.creature.name} for ${r.damage} (${r.killed} slain)';
+		lastResolutionLog = '${attacker.tacticalName()} ${attacker.visualHp()}HP hits ${defender.tacticalName()} for ${damage}HP';
+	}
+
+	function manhattan(a:BattleUnit, b:BattleUnit):Int {
+		return Std.int(Math.abs(a.x - b.x) + Math.abs(a.y - b.y));
 	}
 
 	function checkWinner():Null<Side> {
@@ -325,18 +351,9 @@ class BattleScene {
 
 		if (selectedUnit == null || isSpent(selectedUnit)) return;
 
-		// Shooter clicks an enemy in range -> preview through the same action
-		// menu flow as movement/melee, then resolve with the normal delay.
-		if (t != null && t.side != currentSide && t.isAlive()
-			&& selectedUnit.creature.isShooter && selectedUnit.shotsLeft > 0
-			&& activeOverlay.attackableFromHere[grid.cellIndex(cx, cy)]) {
-			beginPreview(selectedUnit, selectedUnit.x, selectedUnit.y, t);
-			return;
-		}
-
 		var idx = grid.cellIndex(cx, cy);
 
-		// Click an enemy that's already adjacent → preview an in-place strike.
+		// Click an enemy attackable from the current tile.
 		if (t != null && t.side != currentSide && t.isAlive()
 			&& activeOverlay.attackableFromHere[idx]) {
 			beginPreview(selectedUnit, selectedUnit.x, selectedUnit.y, t);
@@ -367,22 +384,12 @@ class BattleScene {
 
 	function buildActionMenu(unit:BattleUnit, dx:Int, dy:Int, primaryTarget:BattleUnit):Void {
 		actionMenu = [];
-		if (primaryTarget != null
-			&& primaryTarget.side != unit.side
-			&& primaryTarget.isAlive()
-			&& unit.creature.isShooter
-			&& unit.shotsLeft > 0
-			&& dx == unit.x
-			&& dy == unit.y
-			&& activeOverlay != null
-			&& activeOverlay.attackableFromHere[grid.cellIndex(primaryTarget.x, primaryTarget.y)]) {
+		var moved = dx != unit.x || dy != unit.y;
+		if (primaryTarget != null && canAttackFrom(unit, dx, dy, primaryTarget, moved)) {
 			actionMenu.push(AttackTarget(primaryTarget));
 		}
-		// All adjacent enemies of dest are valid melee targets.
-		for (n in BattleGrid.NEIGHBORS) {
-			var nx = dx + n.dx, ny = dy + n.dy;
-			var t = grid.unitAt(nx, ny);
-			if (t != null && t.side != unit.side && t.isAlive() && !menuHasAttackTarget(t)) {
+		for (t in grid.occupants) {
+			if (t != null && canAttackFrom(unit, dx, dy, t, moved) && !menuHasAttackTarget(t)) {
 				actionMenu.push(AttackTarget(t));
 			}
 		}
@@ -412,15 +419,7 @@ class BattleScene {
 						spent.set(unit.id, true);
 						selectedUnit = null;
 						actionMenu = [];
-						if (path.length == 0
-							&& unit.creature.isShooter
-							&& unit.shotsLeft > 0
-							&& activeOverlay != null
-							&& activeOverlay.attackableFromHere[grid.cellIndex(t.x, t.y)]) {
-							startResolving(Shoot(unit, t));
-						} else {
-							startResolving(MoveAndAttack(unit, path, t));
-						}
+						startResolving(MoveAndAttack(unit, path, t));
 					case WaitHere:
 						var path = pathTo(unit, dx, dy);
 						spent.set(unit.id, true);
@@ -486,10 +485,7 @@ class BattleScene {
 		var hero = side == Attacker ? attackerHero : defenderHero;
 		if (hero == null) return;
 		var damage = hero.spellPower * Spells.MAGIC_ARROW.basePower;
-		var r = DamageModel.killCalc(damage, target);
-		target.count -= r.killed;
-		if (target.count < 0) target.count = 0;
-		target.topHp = r.defenderTopHpAfter;
+		target.applyHpDamage(damage);
 		if (!target.isAlive()) grid.removeUnit(target);
 
 		if (side == Attacker) {
@@ -500,7 +496,7 @@ class BattleScene {
 			defenderCastThisRound = true;
 		}
 		spellMode = false;
-		lastResolutionLog = '${hero.name} casts Magic Arrow on ${target.creature.name} for ${damage} (${r.killed} slain)';
+		lastResolutionLog = '${hero.name} casts Magic Arrow on ${target.tacticalName()} for ${damage}HP';
 	}
 
 	public function previewAction(cellX:Int, cellY:Int):Null<DamageForecast> {
@@ -511,9 +507,6 @@ class BattleScene {
 				var idx = grid.cellIndex(cellX, cellY);
 				var t = grid.unitAt(cellX, cellY);
 				if (t == null || t.side == selectedUnit.side || !t.isAlive()) return null;
-				if (selectedUnit.creature.isShooter && selectedUnit.shotsLeft > 0 && activeOverlay.attackableFromHere[idx]) {
-					return DamageForecast.preview(Shoot(selectedUnit, t), this);
-				}
 				if (activeOverlay.attackableFromHere[idx] || activeOverlay.attackableFromMove[idx]) {
 					return DamageForecast.preview(MoveAndAttack(selectedUnit, [], t), this);
 				}
@@ -524,6 +517,14 @@ class BattleScene {
 
 	public inline function pixelToCell(px:Int, py:Int):Cell {
 		return {x: Math.floor((px - ORIGIN_X) / BattleGrid.CELL), y: Math.floor((py - ORIGIN_Y) / BattleGrid.CELL)};
+	}
+
+	function canAttackFrom(unit:BattleUnit, fromX:Int, fromY:Int, target:BattleUnit, moved:Bool):Bool {
+		if (target == null || target.side == unit.side || !target.isAlive()) return false;
+		if (moved && !TacticalDamageModel.canAttackAfterMove(unit.unitType)) return false;
+		var distance = Std.int(Math.abs(target.x - fromX) + Math.abs(target.y - fromY));
+		return TacticalDamageModel.inRange(unit.unitType, distance)
+			&& WeaponTable.canTarget(unit.unitType, target.unitType, unit.ammo);
 	}
 }
 

@@ -24,14 +24,16 @@ class CellOverlay {
 		o.moveCost[origin] = 0;
 		o.reachable[origin] = true;
 
-		// BFS bounded by unit speed.
+		// BFS bounded by tactical movement points. Terrain-specific costs route
+		// through TerrainProfile later; current battle cells cost 1.
 		var frontier:Array<Int> = [origin];
+		var unitMove = TacticalUnitDefs.get(unit.unitType).move;
 		while (frontier.length > 0) {
 			var idx = frontier.shift();
 			var ux = idx % BattleGrid.W;
 			var uy = Std.int(idx / BattleGrid.W);
 			var c = o.moveCost[idx];
-			if (c >= unit.creature.speed) continue;
+			if (c >= unitMove) continue;
 			for (n in BattleGrid.NEIGHBORS) {
 				var nx = ux + n.dx, ny = uy + n.dy;
 				if (!grid.inBounds(nx, ny)) continue;
@@ -45,36 +47,27 @@ class CellOverlay {
 			}
 		}
 
-		// Direct-strike attackables.
-		if (unit.creature.isShooter && unit.shotsLeft > 0) {
-			for (t in grid.occupants) {
-				if (t == null || t.side == unit.side || !t.isAlive()) continue;
-				o.attackableFromHere[grid.cellIndex(t.x, t.y)] = true;
-			}
-		} else {
-			for (n in BattleGrid.NEIGHBORS) {
-				var nx = unit.x + n.dx, ny = unit.y + n.dy;
-				if (!grid.inBounds(nx, ny)) continue;
-				var t = grid.unitAt(nx, ny);
-				if (t != null && t.side != unit.side && t.isAlive()) {
-					o.attackableFromHere[grid.cellIndex(nx, ny)] = true;
-				}
+		for (t in grid.occupants) {
+			if (t == null || t.side == unit.side || !t.isAlive()) continue;
+			var ti = grid.cellIndex(t.x, t.y);
+			if (canAttackFrom(unit, t, unit.x, unit.y, false)) {
+				o.attackableFromHere[ti] = true;
 			}
 		}
 
-		// Move-then-strike attackables (melee only).
-		if (!unit.creature.isShooter) {
+		// Move-then-strike attackables. Indirect units are deliberately excluded.
+		if (TacticalDamageModel.canAttackAfterMove(unit.unitType)) {
 			for (t in grid.occupants) {
 				if (t == null || t.side == unit.side || !t.isAlive()) continue;
 				var ti = grid.cellIndex(t.x, t.y);
 				if (o.attackableFromHere[ti]) continue; // already adjacent
 				var bestApproach = -1;
 				var bestCost = 1 << 30;
-				for (n in BattleGrid.NEIGHBORS) {
-					var ax = t.x + n.dx, ay = t.y + n.dy;
-					if (!grid.inBounds(ax, ay)) continue;
-					var ai = grid.cellIndex(ax, ay);
+				for (ai in 0...o.reachable.length) {
 					if (!o.reachable[ai]) continue;
+					var ax = ai % BattleGrid.W;
+					var ay = Std.int(ai / BattleGrid.W);
+					if (!canAttackFrom(unit, t, ax, ay, true)) continue;
 					var c = o.moveCost[ai];
 					if (c < bestCost) { bestCost = c; bestApproach = ai; }
 					else if (c == bestCost && ay == t.y) bestApproach = ai;
@@ -87,5 +80,12 @@ class CellOverlay {
 		}
 
 		return o;
+	}
+
+	static function canAttackFrom(unit:BattleUnit, target:BattleUnit, fromX:Int, fromY:Int, moved:Bool):Bool {
+		if (moved && !TacticalDamageModel.canAttackAfterMove(unit.unitType)) return false;
+		var distance = Std.int(Math.abs(target.x - fromX) + Math.abs(target.y - fromY));
+		return TacticalDamageModel.inRange(unit.unitType, distance)
+			&& WeaponTable.canTarget(unit.unitType, target.unitType, unit.ammo);
 	}
 }
