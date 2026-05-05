@@ -518,9 +518,10 @@ class Game extends Engine {
 			var cc = battle.pixelToCell(input.mouseX, input.mouseY);
 			battle.commitClick(cc.x, cc.y);
 		}
-		if (HxdKey.isPressed(HxdKey.W)) battle.commitWait();
-		if (HxdKey.isPressed(HxdKey.X) || HxdKey.isPressed(HxdKey.SPACE)) battle.commitDefend();
-		if (HxdKey.isPressed(HxdKey.M)) battle.toggleSpellMode();
+		if (input.combatWait.clicked)    battle.commitWait();
+		if (input.combatDefend.clicked)  battle.commitDefend();
+		if (input.combatSpell.clicked)   battle.toggleSpellMode();
+		if (input.combatEndTurn.clicked) battle.commitSkip();
 
 		battle.tick();
 	}

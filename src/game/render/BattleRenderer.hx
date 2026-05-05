@@ -123,6 +123,6 @@ class BattleRenderer {
 			default:
 		}
 
-		Font.draw('[click] act   [W]ait  [D]efend   [M] cast   [Enter] dismiss', screen, 0, screen.h - 8, dim);
+		Font.draw('[click] act   [W]ait  [X] defend   [M] cast   [E] end turn   [Enter] dismiss', screen, 0, screen.h - 8, dim);
 	}
 }

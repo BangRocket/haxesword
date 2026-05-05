@@ -272,6 +272,21 @@ class BattleScene {
 		}
 	}
 
+	/** End the active unit's turn with no other effect. Different from
+	  * Defend (which sets the defending flag) and Wait (which reorders to
+	  * end of round) — useful when the player has already cast a spell
+	  * and just wants to pass. */
+	public function commitSkip():Void {
+		switch (phase) {
+			case AwaitingAction(unit) if (!isAI(unit)):
+				lastResolutionLog = '${unit.creature.name} ends turn';
+				spellMode = false;
+				initiative.advance();
+				beginNextActorTurn();
+			default:
+		}
+	}
+
 	/** Toggle spell-mode for the active human side. Next click selects target. */
 	public function toggleSpellMode():Void {
 		switch (phase) {
