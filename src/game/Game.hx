@@ -117,6 +117,7 @@ class Game extends Engine {
 
 		// HaxeUI debug panel — toggled with F10. Pass our 2d scene as the
 		// root so the Heaps backend can resolve scene/camera lookups.
+		haxe.ui.Toolkit.theme = "dark";
 		haxe.ui.Toolkit.init({ root: s2d });
 		debugMenu = new HaxeUiDebugMenu(this);
 
