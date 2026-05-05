@@ -43,6 +43,8 @@ class InputHandler {
 	// Debug.
 	public var debugMap:InputKey;      // Tab — cycle visible map
 	public var debugInfo:InputKey;     // F1 — toggle debug overlay
+	public var debugFog:InputKey;      // F3 — toggle fog rendering
+	public var debugMenu:InputKey;     // F10 — toggle HaxeUI debug panel
 
 	// Hover state, set externally each tick by the active mode.
 	public var hover:Hoverable;
@@ -66,6 +68,8 @@ class InputHandler {
 		load = new InputKey(this);
 		debugMap = new InputKey(this);
 		debugInfo = new InputKey(this);
+		debugFog = new InputKey(this);
+		debugMenu = new InputKey(this);
 	}
 
 	public function releaseAll() {
@@ -122,6 +126,8 @@ class InputHandler {
 		// Debug.
 		debugMap.toggle(HxdKey.isDown(HxdKey.TAB));
 		debugInfo.toggle(HxdKey.isDown(HxdKey.F1));
+		debugFog.toggle(HxdKey.isDown(HxdKey.F3));
+		debugMenu.toggle(HxdKey.isDown(HxdKey.F10));
 	}
 
 	/**

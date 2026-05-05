@@ -115,8 +115,9 @@ class Game extends Engine {
 
 		buildDemoWorld();
 
-		// HaxeUI debug panel — toggled with F10.
-		haxe.ui.Toolkit.init();
+		// HaxeUI debug panel — toggled with F10. Pass our 2d scene as the
+		// root so the Heaps backend can resolve scene/camera lookups.
+		haxe.ui.Toolkit.init({ root: s2d });
 		debugMenu = new HaxeUiDebugMenu(this);
 
 		if (BOOT_INTO_COMBAT_TEST) {
@@ -280,10 +281,10 @@ class Game extends Engine {
 		if (input.debugInfo.clicked) {
 			debugOverlay = !debugOverlay;
 		}
-		if (HxdKey.isPressed(HxdKey.F3)) {
+		if (input.debugFog.clicked) {
 			fogEnabled = !fogEnabled;
 		}
-		if (HxdKey.isPressed(HxdKey.F10)) {
+		if (input.debugMenu.clicked) {
 			debugMenu.toggle();
 		}
 		if (debugMenu != null && debugMenu.visible) debugMenu.refresh();
