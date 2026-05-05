@@ -10,6 +10,7 @@ import engine.screen.Menu;
 import game.exploration.Fog;
 import game.render.BattleRenderer;
 import game.render.MapObjectRenderer;
+import game.screen.HaxeUiDebugMenu;
 import game.screen.LevelUpScreen;
 import game.screen.TitleMenu;
 import game.screen.TownScreen;
@@ -70,8 +71,9 @@ class Game extends Engine {
 	var gameWinner:Player = null;
 	var pendingLevelUps:Array<Hero> = [];
 
-	var debugOverlay:Bool = false;
-	var fogEnabled:Bool = true;
+	public var debugOverlay:Bool = false;
+	public var fogEnabled:Bool = true;
+	var debugMenu:HaxeUiDebugMenu;
 	var lastClickedTile:{ tx:Int, ty:Int, map:Int } = null;
 	var camX:Int = 0;
 	var camY:Int = 0;
@@ -112,6 +114,10 @@ class Game extends Engine {
 		Creatures.init();
 
 		buildDemoWorld();
+
+		// HaxeUI debug panel — toggled with F10.
+		haxe.ui.Toolkit.init();
+		debugMenu = new HaxeUiDebugMenu(this);
 
 		if (BOOT_INTO_COMBAT_TEST) {
 			battle = new BattleScene(buildTestCombatRequest());
@@ -277,6 +283,10 @@ class Game extends Engine {
 		if (HxdKey.isPressed(HxdKey.F3)) {
 			fogEnabled = !fogEnabled;
 		}
+		if (HxdKey.isPressed(HxdKey.F10)) {
+			debugMenu.toggle();
+		}
+		if (debugMenu != null && debugMenu.visible) debugMenu.refresh();
 		if (input.save.clicked) SaveLoad.save(this);
 		if (input.load.clicked) SaveLoad.load(this);
 
@@ -289,12 +299,16 @@ class Game extends Engine {
 
 		if (humansTurn) {
 			aiTurnPlanned = false;
-			if (input.leftClick.clicked) {
-				handleClick();
-			}
-			if (input.rightClick.clicked) {
-				hero.pendingPath = null;
-				hero.pendingTarget = null;
+			// Suppress world clicks while the debug panel is visible so
+			// button clicks don't pierce through to the map.
+			if (debugMenu == null || !debugMenu.visible) {
+				if (input.leftClick.clicked) {
+					handleClick();
+				}
+				if (input.rightClick.clicked) {
+					hero.pendingPath = null;
+					hero.pendingTarget = null;
+				}
 			}
 			if (input.endTurn.clicked) {
 				gameState.turnController.endTurn();
