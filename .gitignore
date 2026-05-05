@@ -5,6 +5,7 @@ haxecraft.hl
 haxecraft
 libhl.dylib
 out/
+*.hdll
 
 # macOS
 .DS_Store
