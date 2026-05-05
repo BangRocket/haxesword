@@ -22,7 +22,7 @@ import game.exploration.Hero;
 class BattleScene {
 	public static inline var ORIGIN_X = 8;
 	public static inline var ORIGIN_Y = 24;
-	public static inline var ANIM_TICKS = 18;
+	public static inline var ANIM_TICKS = 24;
 	public static inline var AI_DELAY_TICKS = 12;
 
 	public var grid:BattleGrid;
@@ -53,6 +53,7 @@ class BattleScene {
 	public var spent:Map<Int, Bool> = new Map();
 	public var selectedUnit:BattleUnit = null;
 	public var actionMenu:Array<ActionMenuItem> = [];
+	public var aiMovePreviewPath:Array<Cell> = null;
 
 	public function new(req:CombatRequest) {
 		grid = new BattleGrid();
@@ -117,6 +118,7 @@ class BattleScene {
 				if (animTimer > 0) animTimer--;
 				if (animTimer <= 0) {
 					applyAction(action);
+					aiMovePreviewPath = null;
 					var w = checkWinner();
 					if (w != null) { phase = Resolved(w); return; }
 					phase = SideTurn(currentSide);
@@ -131,6 +133,7 @@ class BattleScene {
 			if (u.side != side || !u.isAlive() || isSpent(u)) continue;
 			var action = BattleAI.choose(u, this);
 			trace('[combat] ai ${u.creature.name} chose ${action}');
+			aiMovePreviewPath = previewPathForAction(u, action);
 			spent.set(u.id, true);
 			startResolving(action);
 			return true;
@@ -143,6 +146,7 @@ class BattleScene {
 		spellMode = false;
 		selectedUnit = null;
 		activeOverlay = null;
+		aiMovePreviewPath = null;
 		actionMenu = [];
 		if (currentSide == Attacker) {
 			currentSide = Defender;
@@ -160,6 +164,46 @@ class BattleScene {
 	function startResolving(a:BattleAction):Void {
 		animTimer = ANIM_TICKS;
 		phase = ResolvingAction(a);
+	}
+
+	function previewPathForAction(unit:BattleUnit, action:BattleAction):Array<Cell> {
+		var dest:Cell = null;
+		switch (action) {
+			case Move(_, path), MoveAndAttack(_, path, _), MoveAndDefend(_, path):
+				if (path.length > 0) dest = path[path.length - 1];
+			default:
+		}
+		if (dest == null || (dest.x == unit.x && dest.y == unit.y)) return null;
+		var overlay = CellOverlay.compute(unit, grid);
+		var target = grid.cellIndex(dest.x, dest.y);
+		if (!overlay.reachable[target]) return null;
+
+		var path:Array<Cell> = [];
+		var idx = target;
+		while (idx >= 0) {
+			var prev = overlay.predecessor[idx];
+			if (prev < 0) break;
+			path.unshift({x: idx % BattleGrid.W, y: Std.int(idx / BattleGrid.W)});
+			idx = prev;
+		}
+		return path.length > 0 ? path : null;
+	}
+
+	function pathTo(unit:BattleUnit, dx:Int, dy:Int):Array<Cell> {
+		if (dx == unit.x && dy == unit.y) return [];
+		var overlay = activeOverlay != null ? activeOverlay : CellOverlay.compute(unit, grid);
+		var target = grid.cellIndex(dx, dy);
+		if (!overlay.reachable[target]) return [{x: dx, y: dy}];
+
+		var path:Array<Cell> = [];
+		var idx = target;
+		while (idx >= 0) {
+			var prev = overlay.predecessor[idx];
+			if (prev < 0) break;
+			path.unshift({x: idx % BattleGrid.W, y: Std.int(idx / BattleGrid.W)});
+			idx = prev;
+		}
+		return path.length > 0 ? path : [{x: dx, y: dy}];
 	}
 
 	function applyAction(a:BattleAction):Void {
@@ -180,6 +224,13 @@ class BattleScene {
 					target.retaliationsLeft--;
 					resolveStrike(target, unit);
 				}
+			case MoveAndDefend(unit, path):
+				if (path.length > 0) {
+					var dest = path[path.length - 1];
+					grid.moveUnit(unit, dest.x, dest.y, unit.facing);
+				}
+				unit.defending = true;
+				lastResolutionLog = '${unit.creature.name} moves and defends';
 			case Shoot(attacker, target):
 				attacker.shotsLeft--;
 				resolveStrike(attacker, target);
@@ -274,14 +325,12 @@ class BattleScene {
 
 		if (selectedUnit == null || isSpent(selectedUnit)) return;
 
-		// Shooter clicks an enemy in range → direct shoot, no preview reposition.
+		// Shooter clicks an enemy in range -> preview through the same action
+		// menu flow as movement/melee, then resolve with the normal delay.
 		if (t != null && t.side != currentSide && t.isAlive()
 			&& selectedUnit.creature.isShooter && selectedUnit.shotsLeft > 0
 			&& activeOverlay.attackableFromHere[grid.cellIndex(cx, cy)]) {
-			spent.set(selectedUnit.id, true);
-			var fired = selectedUnit;
-			selectedUnit = null;
-			startResolving(Shoot(fired, t));
+			beginPreview(selectedUnit, selectedUnit.x, selectedUnit.y, t);
 			return;
 		}
 
@@ -318,20 +367,39 @@ class BattleScene {
 
 	function buildActionMenu(unit:BattleUnit, dx:Int, dy:Int, primaryTarget:BattleUnit):Void {
 		actionMenu = [];
+		if (primaryTarget != null
+			&& primaryTarget.side != unit.side
+			&& primaryTarget.isAlive()
+			&& unit.creature.isShooter
+			&& unit.shotsLeft > 0
+			&& dx == unit.x
+			&& dy == unit.y
+			&& activeOverlay != null
+			&& activeOverlay.attackableFromHere[grid.cellIndex(primaryTarget.x, primaryTarget.y)]) {
+			actionMenu.push(AttackTarget(primaryTarget));
+		}
 		// All adjacent enemies of dest are valid melee targets.
 		for (n in BattleGrid.NEIGHBORS) {
 			var nx = dx + n.dx, ny = dy + n.dy;
 			var t = grid.unitAt(nx, ny);
-			if (t != null && t.side != unit.side && t.isAlive()) {
+			if (t != null && t.side != unit.side && t.isAlive() && !menuHasAttackTarget(t)) {
 				actionMenu.push(AttackTarget(t));
 			}
 		}
-		// If primaryTarget was set but isn't currently in the list (e.g.
-		// the optimal-approach cell already covered it), no-op since we'd
-		// have caught it via NEIGHBORS scan above.
 		actionMenu.push(WaitHere);
 		actionMenu.push(DefendHere);
 		actionMenu.push(CancelPreview);
+	}
+
+	function menuHasAttackTarget(target:BattleUnit):Bool {
+		for (item in actionMenu) {
+			switch (item) {
+				case AttackTarget(t) if (t == target):
+					return true;
+				default:
+			}
+		}
+		return false;
 	}
 
 	public function pickActionMenu(idx:Int):Void {
@@ -340,33 +408,31 @@ class BattleScene {
 			case MovePreview(unit, dx, dy, _):
 				switch (actionMenu[idx]) {
 					case AttackTarget(t):
-						var path = (dx == unit.x && dy == unit.y) ? [] : [{x: dx, y: dy}];
+						var path = pathTo(unit, dx, dy);
 						spent.set(unit.id, true);
 						selectedUnit = null;
 						actionMenu = [];
-						startResolving(MoveAndAttack(unit, path, t));
+						if (path.length == 0
+							&& unit.creature.isShooter
+							&& unit.shotsLeft > 0
+							&& activeOverlay != null
+							&& activeOverlay.attackableFromHere[grid.cellIndex(t.x, t.y)]) {
+							startResolving(Shoot(unit, t));
+						} else {
+							startResolving(MoveAndAttack(unit, path, t));
+						}
 					case WaitHere:
-						var path = (dx == unit.x && dy == unit.y) ? [] : [{x: dx, y: dy}];
+						var path = pathTo(unit, dx, dy);
 						spent.set(unit.id, true);
 						selectedUnit = null;
 						actionMenu = [];
 						startResolving(Move(unit, path));
 					case DefendHere:
-						// Move first if dest differs, then defend. Defend here is the
-						// HoMM3-style "+def for the round" — useful even from a fresh
-						// position. We commit a Move + flip defending in applyAction's
-						// Defend branch, but Defend(unit) in our enum doesn't carry a
-						// move, so fold the move into a Move action and toggle defending
-						// directly instead.
-						if (dx != unit.x || dy != unit.y) {
-							grid.moveUnit(unit, dx, dy, unit.facing);
-						}
-						unit.defending = true;
+						var path = pathTo(unit, dx, dy);
 						spent.set(unit.id, true);
 						selectedUnit = null;
 						actionMenu = [];
-						lastResolutionLog = '${unit.creature.name} moves and defends';
-						phase = SideTurn(currentSide);
+						startResolving(MoveAndDefend(unit, path));
 					case CancelPreview:
 						cancelPreview();
 				}

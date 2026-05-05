@@ -15,7 +15,6 @@ import game.level.tile.StairsTile;
 
 class Tile {
 	public static var tickCount:Int = 0;
-	public static var terrainSheetIdx:Int = -1;
 	public var random:Random = new Random();
 
 	public static var tiles:Array<Tile> = [for (i in 0...256) null];

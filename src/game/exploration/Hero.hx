@@ -2,6 +2,7 @@ package game.exploration;
 
 import game.combat.Army;
 import game.exploration.Pathfinder.PathStep;
+import game.level.tile.TerrainSprites;
 
 /**
  * A hero entity walking the adventure map. Stats + animation state live
@@ -58,6 +59,6 @@ class Hero extends MapObject {
 	}
 
 	/** Cosmetic pixel position; lerped between animFromX/Y and current x/y. */
-	public inline function pixelX():Float return (animFromX + (x - animFromX) * animProgress) * 16 + 4;
-	public inline function pixelY():Float return (animFromY + (y - animFromY) * animProgress) * 16 + 4;
+	public inline function pixelX():Float return (animFromX + (x - animFromX) * animProgress) * TerrainSprites.tileW + TerrainSprites.partW / 2;
+	public inline function pixelY():Float return (animFromY + (y - animFromY) * animProgress) * TerrainSprites.tileH + TerrainSprites.partH / 2;
 }

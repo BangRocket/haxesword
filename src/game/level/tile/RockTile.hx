@@ -3,7 +3,6 @@ package game.level.tile;
 import engine.entity.Entity;
 import engine.gfx.Color;
 import engine.gfx.Screen;
-import engine.gfx.SpriteId;
 import engine.level.Level;
 import engine.level.tile.Tile;
 
@@ -25,40 +24,41 @@ class RockTile extends Tile {
 		var dl = level.getTile(x - 1, y + 1) != this;
 		var ur = level.getTile(x + 1, y - 1) != this;
 		var dr = level.getTile(x + 1, y + 1) != this;
+		var palette = new TerrainPalette(col, transitionColor);
 
 		if (!u && !l) {
 			if (!ul)
-				screen.renderSpriteColored(x * 16 + 0, y * 16 + 0, SpriteId.packAddress(Tile.terrainSheetIdx, 0), col, 0);
+				TerrainSprites.renderMeta(screen, x, y, "BASE_TL", palette);
 			else
-				screen.renderSpriteColored(x * 16 + 0, y * 16 + 0, SpriteId.packAddress(Tile.terrainSheetIdx, 7 + 0 * 32), transitionColor, 3);
+				TerrainSprites.renderMeta(screen, x, y, "ROCK_INNER_TL", palette);
 		} else {
-			screen.renderSpriteColored(x * 16 + 0, y * 16 + 0, SpriteId.packAddress(Tile.terrainSheetIdx, (l ? 6 : 5) + (u ? 2 : 1) * 32), transitionColor, 3);
+			TerrainSprites.renderMeta(screen, x, y, TerrainSprites.rockTopLeft(l, u), palette);
 		}
 
 		if (!u && !r) {
 			if (!ur)
-				screen.renderSpriteColored(x * 16 + 8, y * 16 + 0, SpriteId.packAddress(Tile.terrainSheetIdx, 1), col, 0);
+				TerrainSprites.renderMeta(screen, x, y, "BASE_TR", palette);
 			else
-				screen.renderSpriteColored(x * 16 + 8, y * 16 + 0, SpriteId.packAddress(Tile.terrainSheetIdx, 8 + 0 * 32), transitionColor, 3);
+				TerrainSprites.renderMeta(screen, x, y, "ROCK_INNER_TR", palette);
 		} else {
-			screen.renderSpriteColored(x * 16 + 8, y * 16 + 0, SpriteId.packAddress(Tile.terrainSheetIdx, (r ? 4 : 5) + (u ? 2 : 1) * 32), transitionColor, 3);
+			TerrainSprites.renderMeta(screen, x, y, TerrainSprites.rockTopRight(r, u), palette);
 		}
 
 		if (!d && !l) {
 			if (!dl)
-				screen.renderSpriteColored(x * 16 + 0, y * 16 + 8, SpriteId.packAddress(Tile.terrainSheetIdx, 2), col, 0);
+				TerrainSprites.renderMeta(screen, x, y, "BASE_BL", palette);
 			else
-				screen.renderSpriteColored(x * 16 + 0, y * 16 + 8, SpriteId.packAddress(Tile.terrainSheetIdx, 7 + 1 * 32), transitionColor, 3);
+				TerrainSprites.renderMeta(screen, x, y, "ROCK_INNER_BL", palette);
 		} else {
-			screen.renderSpriteColored(x * 16 + 0, y * 16 + 8, SpriteId.packAddress(Tile.terrainSheetIdx, (l ? 6 : 5) + (d ? 0 : 1) * 32), transitionColor, 3);
+			TerrainSprites.renderMeta(screen, x, y, TerrainSprites.rockBottomLeft(l, d), palette);
 		}
 		if (!d && !r) {
 			if (!dr)
-				screen.renderSpriteColored(x * 16 + 8, y * 16 + 8, SpriteId.packAddress(Tile.terrainSheetIdx, 3), col, 0);
+				TerrainSprites.renderMeta(screen, x, y, "BASE_BR", palette);
 			else
-				screen.renderSpriteColored(x * 16 + 8, y * 16 + 8, SpriteId.packAddress(Tile.terrainSheetIdx, 8 + 1 * 32), transitionColor, 3);
+				TerrainSprites.renderMeta(screen, x, y, "ROCK_INNER_BR", palette);
 		} else {
-			screen.renderSpriteColored(x * 16 + 8, y * 16 + 8, SpriteId.packAddress(Tile.terrainSheetIdx, (r ? 4 : 5) + (d ? 0 : 1) * 32), transitionColor, 3);
+			TerrainSprites.renderMeta(screen, x, y, TerrainSprites.rockBottomRight(r, d), palette);
 		}
 	}
 

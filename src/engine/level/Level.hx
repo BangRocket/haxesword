@@ -50,11 +50,11 @@ class Level {
 		Tile.tickCount++;
 	}
 
-	public function renderBackground(screen:Screen, xScroll:Int, yScroll:Int):Void {
-		var xo = xScroll >> 4;
-		var yo = yScroll >> 4;
-		var ww = (screen.w + 15) >> 4;
-		var hh = (screen.h + 15) >> 4;
+	public function renderBackground(screen:Screen, xScroll:Int, yScroll:Int, tileW:Int = 16, tileH:Int = 16):Void {
+		var xo = Std.int(xScroll / tileW);
+		var yo = Std.int(yScroll / tileH);
+		var ww = Std.int((screen.w + tileW - 1) / tileW);
+		var hh = Std.int((screen.h + tileH - 1) / tileH);
 		screen.setOffset(xScroll, yScroll);
 		for (y in yo...(yo + hh + 1)) {
 			for (x in xo...(xo + ww + 1)) {

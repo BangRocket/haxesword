@@ -19,6 +19,7 @@ class GrassTile extends Tile {
 		// (e.g. into a 4x4 sheet) those neighbour indices no longer point at
 		// valid art, so we drop the transitions and just stamp the sprite.
 		// Edge blending can come back as a dedicated atlas declaration later.
-		TileFill.fill(screen, x * 16, y * 16, 16, 16, Tile.grass.spriteId, col);
+		TileFill.fill(screen, x * TerrainSprites.tileW, y * TerrainSprites.tileH,
+			TerrainSprites.tileW, TerrainSprites.tileH, Tile.grass.spriteId, col);
 	}
 }

@@ -10,6 +10,115 @@
     }
   ],
   "sprites": {
-    "TILE_GRASS": { "sheet": "terrain_4", "col": 1, "row": 25 }
+    "TILE_GRASS": { "sheet": "terrain_4", "col": 1, "row": 25 },
+	"WATER_TILE_1": { "sheet": "terrain_4", "col": 2, "row": 34 },
+	"WATER_TILE_2": { "sheet": "terrain_4", "col": 6, "row": 34 },
+
+
+    "TERRAIN_BASE_TL": { "sheet": "terrain_8", "col": 0, "row": 0 },
+    "TERRAIN_BASE_TR": { "sheet": "terrain_8", "col": 1, "row": 0 },
+    "TERRAIN_BASE_BL": { "sheet": "terrain_8", "col": 2, "row": 0 },
+    "TERRAIN_BASE_BR": { "sheet": "terrain_8", "col": 3, "row": 0 },
+
+    "TERRAIN_SAND_CORNER_TL": { "sheet": "terrain_8", "col": 11, "row": 0 },
+    "TERRAIN_SAND_EDGE_TOP":  { "sheet": "terrain_8", "col": 12, "row": 0 },
+    "TERRAIN_SAND_CORNER_TR": { "sheet": "terrain_8", "col": 13, "row": 0 },
+    "TERRAIN_SAND_EDGE_LEFT": { "sheet": "terrain_8", "col": 11, "row": 1 },
+    "TERRAIN_SAND_EDGE_RIGHT": { "sheet": "terrain_8", "col": 13, "row": 1 },
+    "TERRAIN_SAND_CORNER_BL": { "sheet": "terrain_8", "col": 11, "row": 2 },
+    "TERRAIN_SAND_EDGE_BOTTOM": { "sheet": "terrain_8", "col": 12, "row": 2 },
+    "TERRAIN_SAND_CORNER_BR": { "sheet": "terrain_8", "col": 13, "row": 2 },
+
+    "TERRAIN_WATER_CORNER_TL": { "sheet": "terrain_4", "col": 1, "row": 33 },
+    "TERRAIN_WATER_EDGE_TOP":  { "sheet": "terrain_4", "col": 2, "row": 33 },
+    "TERRAIN_WATER_CORNER_TR": { "sheet": "terrain_4", "col": 3, "row": 33 },
+    "TERRAIN_WATER_EDGE_LEFT": { "sheet": "terrain_4", "col": 1, "row": 34 },
+    "TERRAIN_WATER_EDGE_RIGHT": { "sheet": "terrain_4", "col": 3, "row": 34 },
+    "TERRAIN_WATER_CORNER_BL": { "sheet": "terrain_4", "col": 1, "row": 35 },
+    "TERRAIN_WATER_EDGE_BOTTOM": { "sheet": "terrain_4", "col": 2, "row": 35 },
+    "TERRAIN_WATER_CORNER_BR": { "sheet": "terrain_4", "col": 3, "row": 35 },
+
+    "TERRAIN_ROCK_CORNER_TL": { "sheet": "terrain_8", "col": 6, "row": 2 },
+    "TERRAIN_ROCK_EDGE_TOP": { "sheet": "terrain_8", "col": 5, "row": 2 },
+    "TERRAIN_ROCK_CORNER_TR": { "sheet": "terrain_8", "col": 4, "row": 2 },
+    "TERRAIN_ROCK_EDGE_LEFT": { "sheet": "terrain_8", "col": 6, "row": 1 },
+    "TERRAIN_ROCK_EDGE_RIGHT": { "sheet": "terrain_8", "col": 4, "row": 1 },
+    "TERRAIN_ROCK_CORNER_BL": { "sheet": "terrain_8", "col": 6, "row": 0 },
+    "TERRAIN_ROCK_EDGE_BOTTOM": { "sheet": "terrain_8", "col": 5, "row": 0 },
+    "TERRAIN_ROCK_CORNER_BR": { "sheet": "terrain_8", "col": 4, "row": 0 },
+    "TERRAIN_ROCK_INNER_TL": { "sheet": "terrain_8", "col": 7, "row": 0 },
+    "TERRAIN_ROCK_INNER_TR": { "sheet": "terrain_8", "col": 8, "row": 0 },
+    "TERRAIN_ROCK_INNER_BL": { "sheet": "terrain_8", "col": 7, "row": 1 },
+    "TERRAIN_ROCK_INNER_BR": { "sheet": "terrain_8", "col": 8, "row": 1 },
+
+    "TERRAIN_STAIRS_UP_TL": { "sheet": "terrain_8", "col": 0, "row": 2 },
+    "TERRAIN_STAIRS_UP_TR": { "sheet": "terrain_8", "col": 1, "row": 2 },
+    "TERRAIN_STAIRS_UP_BL": { "sheet": "terrain_8", "col": 0, "row": 3 },
+    "TERRAIN_STAIRS_UP_BR": { "sheet": "terrain_8", "col": 1, "row": 3 },
+    "TERRAIN_STAIRS_DOWN_TL": { "sheet": "terrain_8", "col": 2, "row": 2 },
+    "TERRAIN_STAIRS_DOWN_TR": { "sheet": "terrain_8", "col": 3, "row": 2 },
+    "TERRAIN_STAIRS_DOWN_BL": { "sheet": "terrain_8", "col": 2, "row": 3 },
+    "TERRAIN_STAIRS_DOWN_BR": { "sheet": "terrain_8", "col": 3, "row": 3 }
+  },
+  "metatiles": {
+    "BASE_FULL": {
+      "parts": [
+        { "sprite": "TERRAIN_BASE_TL", "x": 0, "y": 0, "color": "base" },
+        { "sprite": "TERRAIN_BASE_TR", "x": 8, "y": 0, "color": "base" },
+        { "sprite": "TERRAIN_BASE_BL", "x": 0, "y": 8, "color": "base" },
+        { "sprite": "TERRAIN_BASE_BR", "x": 8, "y": 8, "color": "base" }
+      ]
+    },
+    "BASE_TL": { "parts": [{ "sprite": "TERRAIN_BASE_TL", "x": 0, "y": 0, "color": "base" }] },
+    "BASE_TR": { "parts": [{ "sprite": "TERRAIN_BASE_TR", "x": 8, "y": 0, "color": "base" }] },
+    "BASE_BL": { "parts": [{ "sprite": "TERRAIN_BASE_BL", "x": 0, "y": 8, "color": "base" }] },
+    "BASE_BR": { "parts": [{ "sprite": "TERRAIN_BASE_BR", "x": 8, "y": 8, "color": "base" }] },
+
+    "SAND_TL_CORNER": { "parts": [{ "sprite": "TERRAIN_SAND_CORNER_TL", "x": 0, "y": 0, "color": "transition" }] },
+    "SAND_TR_CORNER": { "parts": [{ "sprite": "TERRAIN_SAND_CORNER_TR", "x": 8, "y": 0, "color": "transition" }] },
+    "SAND_BL_CORNER": { "parts": [{ "sprite": "TERRAIN_SAND_CORNER_BL", "x": 0, "y": 8, "color": "transition" }] },
+    "SAND_BR_CORNER": { "parts": [{ "sprite": "TERRAIN_SAND_CORNER_BR", "x": 8, "y": 8, "color": "transition" }] },
+    "SAND_TL_EDGE_LEFT": { "parts": [{ "sprite": "TERRAIN_SAND_EDGE_LEFT", "x": 0, "y": 0, "color": "transition" }] },
+    "SAND_BL_EDGE_LEFT": { "parts": [{ "sprite": "TERRAIN_SAND_EDGE_LEFT", "x": 0, "y": 8, "color": "transition" }] },
+    "SAND_TR_EDGE_RIGHT": { "parts": [{ "sprite": "TERRAIN_SAND_EDGE_RIGHT", "x": 8, "y": 0, "color": "transition" }] },
+    "SAND_BR_EDGE_RIGHT": { "parts": [{ "sprite": "TERRAIN_SAND_EDGE_RIGHT", "x": 8, "y": 8, "color": "transition" }] },
+    "SAND_TL_EDGE_TOP": { "parts": [{ "sprite": "TERRAIN_SAND_EDGE_TOP", "x": 0, "y": 0, "color": "transition" }] },
+    "SAND_TR_EDGE_TOP": { "parts": [{ "sprite": "TERRAIN_SAND_EDGE_TOP", "x": 8, "y": 0, "color": "transition" }] },
+    "SAND_BL_EDGE_BOTTOM": { "parts": [{ "sprite": "TERRAIN_SAND_EDGE_BOTTOM", "x": 0, "y": 8, "color": "transition" }] },
+    "SAND_BR_EDGE_BOTTOM": { "parts": [{ "sprite": "TERRAIN_SAND_EDGE_BOTTOM", "x": 8, "y": 8, "color": "transition" }] },
+
+    "ROCK_TL_CORNER": { "parts": [{ "sprite": "TERRAIN_ROCK_CORNER_TL", "x": 0, "y": 0, "color": "transition", "flip": 3 }] },
+    "ROCK_TR_CORNER": { "parts": [{ "sprite": "TERRAIN_ROCK_CORNER_TR", "x": 8, "y": 0, "color": "transition", "flip": 3 }] },
+    "ROCK_BL_CORNER": { "parts": [{ "sprite": "TERRAIN_ROCK_CORNER_BL", "x": 0, "y": 8, "color": "transition", "flip": 3 }] },
+    "ROCK_BR_CORNER": { "parts": [{ "sprite": "TERRAIN_ROCK_CORNER_BR", "x": 8, "y": 8, "color": "transition", "flip": 3 }] },
+    "ROCK_TL_EDGE_LEFT": { "parts": [{ "sprite": "TERRAIN_ROCK_EDGE_LEFT", "x": 0, "y": 0, "color": "transition", "flip": 3 }] },
+    "ROCK_BL_EDGE_LEFT": { "parts": [{ "sprite": "TERRAIN_ROCK_EDGE_LEFT", "x": 0, "y": 8, "color": "transition", "flip": 3 }] },
+    "ROCK_TR_EDGE_RIGHT": { "parts": [{ "sprite": "TERRAIN_ROCK_EDGE_RIGHT", "x": 8, "y": 0, "color": "transition", "flip": 3 }] },
+    "ROCK_BR_EDGE_RIGHT": { "parts": [{ "sprite": "TERRAIN_ROCK_EDGE_RIGHT", "x": 8, "y": 8, "color": "transition", "flip": 3 }] },
+    "ROCK_TL_EDGE_TOP": { "parts": [{ "sprite": "TERRAIN_ROCK_EDGE_TOP", "x": 0, "y": 0, "color": "transition", "flip": 3 }] },
+    "ROCK_TR_EDGE_TOP": { "parts": [{ "sprite": "TERRAIN_ROCK_EDGE_TOP", "x": 8, "y": 0, "color": "transition", "flip": 3 }] },
+    "ROCK_BL_EDGE_BOTTOM": { "parts": [{ "sprite": "TERRAIN_ROCK_EDGE_BOTTOM", "x": 0, "y": 8, "color": "transition", "flip": 3 }] },
+    "ROCK_BR_EDGE_BOTTOM": { "parts": [{ "sprite": "TERRAIN_ROCK_EDGE_BOTTOM", "x": 8, "y": 8, "color": "transition", "flip": 3 }] },
+    "ROCK_INNER_TL": { "parts": [{ "sprite": "TERRAIN_ROCK_INNER_TL", "x": 0, "y": 0, "color": "transition", "flip": 3 }] },
+    "ROCK_INNER_TR": { "parts": [{ "sprite": "TERRAIN_ROCK_INNER_TR", "x": 8, "y": 0, "color": "transition", "flip": 3 }] },
+    "ROCK_INNER_BL": { "parts": [{ "sprite": "TERRAIN_ROCK_INNER_BL", "x": 0, "y": 8, "color": "transition", "flip": 3 }] },
+    "ROCK_INNER_BR": { "parts": [{ "sprite": "TERRAIN_ROCK_INNER_BR", "x": 8, "y": 8, "color": "transition", "flip": 3 }] },
+
+    "STAIRS_UP": {
+      "parts": [
+        { "sprite": "TERRAIN_STAIRS_UP_TL", "x": 0, "y": 0, "color": "base" },
+        { "sprite": "TERRAIN_STAIRS_UP_TR", "x": 8, "y": 0, "color": "base" },
+        { "sprite": "TERRAIN_STAIRS_UP_BL", "x": 0, "y": 8, "color": "base" },
+        { "sprite": "TERRAIN_STAIRS_UP_BR", "x": 8, "y": 8, "color": "base" }
+      ]
+    },
+    "STAIRS_DOWN": {
+      "parts": [
+        { "sprite": "TERRAIN_STAIRS_DOWN_TL", "x": 0, "y": 0, "color": "base" },
+        { "sprite": "TERRAIN_STAIRS_DOWN_TR", "x": 8, "y": 0, "color": "base" },
+        { "sprite": "TERRAIN_STAIRS_DOWN_BL", "x": 0, "y": 8, "color": "base" },
+        { "sprite": "TERRAIN_STAIRS_DOWN_BR", "x": 8, "y": 8, "color": "base" }
+      ]
+    }
   }
 }

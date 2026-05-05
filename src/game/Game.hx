@@ -10,6 +10,7 @@ import engine.screen.Menu;
 import game.exploration.Fog;
 import game.render.BattleRenderer;
 import game.render.MapObjectRenderer;
+import game.render.MovementArrowRenderer;
 import game.screen.HaxeUiDebugMenu;
 import game.screen.LevelUpScreen;
 import game.screen.TitleMenu;
@@ -40,6 +41,8 @@ import game.exploration.StairLink;
 import game.exploration.Town;
 import game.exploration.WanderingStack;
 import game.exploration.World;
+import game.level.tile.TerrainPalette;
+import game.level.tile.TerrainSprites;
 
 class Game extends Engine {
 	public static inline var NAME = "Haxecraft";
@@ -103,8 +106,8 @@ class Game extends Engine {
 		Font.init(spriteRegistry);
 		screen.spriteRegistry = spriteRegistry;
 
-		Tile.grass.spriteId       = spriteRegistry.get("TILE_GRASS");
-		Tile.terrainSheetIdx      = Tile.grass.spriteId.getSheetIndex();
+		TerrainSprites.init(spriteRegistry);
+		Tile.grass.spriteId       = TerrainSprites.TILE_GRASS;
 		TitleMenu.titleLogoBaseId = spriteRegistry.get("TITLE_LOGO_BASE");
 		MapObjectRenderer.heroBodyTL = spriteRegistry.get("HERO_BODY_TL");
 		MapObjectRenderer.heroBodyTR = spriteRegistry.get("HERO_BODY_TR");
@@ -193,7 +196,7 @@ class Game extends Engine {
 		surface.addObject(new ResourcePile(12, 7,  Wood,    5));
 		surface.addObject(new ResourcePile(13, 8,  Ore,     7));
 		surface.addObject(new Mine(12, 13,         Gold,    1000));
-		surface.addObject(new Mine(8,  10,         Crystal, 1));
+		surface.addObject(new Mine(6,  13,         Crystal, 1));
 
 		// Phase 13 demo: a neutral Castle town just south of the hero.
 		// Walking onto it captures it and opens the TownScreen.
@@ -546,7 +549,8 @@ class Game extends Engine {
 			renderEndScreen();
 		} else {
 			updateCamera();
-			world.maps[activeMapIndex].renderBackground(screen, camX, camY);
+			world.maps[activeMapIndex].renderBackground(screen, camX, camY, TerrainSprites.tileW, TerrainSprites.tileH);
+			screen.setOffset(0, 0);
 			renderPathPreview();
 			renderMapObjects();
 			renderFog();
@@ -575,7 +579,7 @@ class Game extends Engine {
 	}
 
 	function handleClick():Void {
-		var t = input.screenToTile(camX, camY);
+		var t = input.screenToTile(camX, camY, TerrainSprites.tileW);
 		lastClickedTile = { tx: t.tx, ty: t.ty, map: activeMapIndex };
 
 		var dest = world.maps[activeMapIndex];
@@ -615,8 +619,8 @@ class Game extends Engine {
 		if (hero != null && activeMapIndex == hero.mapIdx) {
 			targetX = Std.int(hero.pixelX()) - Std.int(screen.w / 2);
 			targetY = Std.int(hero.pixelY()) - Std.int(screen.h / 2);
-			var maxX = m.w * 16 - screen.w;
-			var maxY = m.h * 16 - screen.h;
+			var maxX = m.w * TerrainSprites.tileW - screen.w;
+			var maxY = m.h * TerrainSprites.tileH - screen.h;
 			if (maxX < 0) maxX = 0;
 			if (maxY < 0) maxY = 0;
 			if (targetX < 0) targetX = 0; else if (targetX > maxX) targetX = maxX;
@@ -681,31 +685,44 @@ class Game extends Engine {
 		var fog = gameState.players[0].fogByMap[activeMapIndex];
 		if (fog == null) return;
 		var m = world.maps[activeMapIndex];
-		var grassId = Tile.grass.spriteId;
-		var blackCol = Color.get(0, 0, 0, 0);
-		var x0 = Std.int(camX / 16);
-		var y0 = Std.int(camY / 16);
-		var x1 = Std.int((camX + screen.w) / 16) + 1;
-		var y1 = Std.int((camY + screen.h) / 16) + 1;
+		var fogPalette = new TerrainPalette(Color.get(0, 0, 0, 0));
+		var x0 = Std.int(camX / TerrainSprites.tileW);
+		var y0 = Std.int(camY / TerrainSprites.tileH);
+		var x1 = Std.int((camX + screen.w) / TerrainSprites.tileW) + 1;
+		var y1 = Std.int((camY + screen.h) / TerrainSprites.tileH) + 1;
+		screen.setOffset(camX, camY);
 		for (ty in y0...y1) {
 			if (ty < 0 || ty >= m.h) continue;
 			for (tx in x0...x1) {
 				if (tx < 0 || tx >= m.w) continue;
 				if (fog.get(tx, ty) != Fog.UNSEEN) continue;
-				game.render.TileFill.fill(screen, tx * 16 - camX, ty * 16 - camY, 16, 16, grassId, blackCol);
+				TerrainSprites.renderMeta(screen, tx, ty, "BASE_FULL", fogPalette);
 			}
 		}
+		screen.setOffset(0, 0);
 	}
 
 	function renderPathPreview():Void {
 		if (hero.pendingPath == null) return;
 		var reachableCol = Color.get(-1, 252, 252, 252); // bright green
 		var blockedCol   = Color.get(-1, 511, 511, 511); // red-orange
+		var prevMap = hero.mapIdx;
+		var prevX = hero.x;
+		var prevY = hero.y;
 		for (i in 0...hero.pendingPath.length) {
 			var step = hero.pendingPath[i];
-			if (step.map != activeMapIndex) continue;
 			var col = step.cumulativeCost <= hero.movementRemaining ? reachableCol : blockedCol;
-			Font.draw(".", screen, step.x * 16 + 4 - camX, step.y * 16 + 4 - camY, col);
+			if (step.map == activeMapIndex && prevMap == activeMapIndex) {
+					MovementArrowRenderer.renderInCell(screen,
+						step.x * TerrainSprites.tileW - camX,
+						step.y * TerrainSprites.tileH - camY,
+						TerrainSprites.tileW, TerrainSprites.tileH,
+						step.x - prevX, step.y - prevY,
+						col, i < hero.pendingPath.length - 1);
+			}
+			prevMap = step.map;
+			prevX = step.x;
+			prevY = step.y;
 		}
 	}
 
@@ -748,10 +765,10 @@ class Game extends Engine {
 		}
 
 		// Camera viewport rectangle.
-		var vx0 = Std.int(camX / 16);
-		var vy0 = Std.int(camY / 16);
-		var vx1 = Std.int((camX + screen.w - 1) / 16);
-		var vy1 = Std.int((camY + screen.h - 1) / 16);
+		var vx0 = Std.int(camX / TerrainSprites.tileW);
+		var vy0 = Std.int(camY / TerrainSprites.tileH);
+		var vx1 = Std.int((camX + screen.w - 1) / TerrainSprites.tileW);
+		var vy1 = Std.int((camY + screen.h - 1) / TerrainSprites.tileH);
 		if (vx0 < 0) vx0 = 0;
 		if (vy0 < 0) vy0 = 0;
 		if (vx1 >= m.w) vx1 = m.w - 1;
@@ -794,7 +811,7 @@ class Game extends Engine {
 	}
 
 	function renderHoverTooltip():Void {
-		var t = input.screenToTile(camX, camY);
+		var t = input.screenToTile(camX, camY, TerrainSprites.tileW);
 		var m = world.maps[activeMapIndex];
 		if (!m.inBounds(t.tx, t.ty)) return;
 		var fog = gameState.players[0].fogByMap[activeMapIndex];
@@ -852,7 +869,7 @@ class Game extends Engine {
 
 	function renderDebugOverlay():Void {
 		var m = world.maps[activeMapIndex];
-		var t = input.screenToTile(camX, camY);
+		var t = input.screenToTile(camX, camY, TerrainSprites.tileW);
 		var col = Color.get(0, 555, 555, 555);
 		var dim = Color.get(0, 333, 333, 333);
 

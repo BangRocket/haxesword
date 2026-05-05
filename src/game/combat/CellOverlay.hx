@@ -6,6 +6,7 @@ class CellOverlay {
 	public var attackableFromMove:Array<Bool>;
 	public var optimalApproachCell:Array<Int>;
 	public var moveCost:Array<Int>;
+	public var predecessor:Array<Int>;
 
 	public function new() {
 		var n = BattleGrid.W * BattleGrid.H;
@@ -14,6 +15,7 @@ class CellOverlay {
 		attackableFromMove  = [for (_ in 0...n) false];
 		optimalApproachCell = [for (_ in 0...n) -1];
 		moveCost            = [for (_ in 0...n) -1];
+		predecessor         = [for (_ in 0...n) -1];
 	}
 
 	public static function compute(unit:BattleUnit, grid:BattleGrid):CellOverlay {
@@ -37,6 +39,7 @@ class CellOverlay {
 				if (o.moveCost[ni] != -1) continue;
 				if (!grid.isPassable(nx, ny)) continue;
 				o.moveCost[ni] = c + 1;
+				o.predecessor[ni] = idx;
 				o.reachable[ni] = true;
 				frontier.push(ni);
 			}

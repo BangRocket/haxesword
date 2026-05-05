@@ -111,28 +111,13 @@ class Screen {
 				if (palette && src.grayscaleMask[srcIdx]) {
 					var palIdx = (colors >> (src.pixels[srcIdx] * 8)) & 255;
 					if (palIdx < 255) {
-						pixels[dx + dy * w] = Screen.palette[palIdx];
+						blendPixel(dx + dy * w, (alpha << 24) | (Screen.palette[palIdx] & 0xffffff), alpha);
 					}
 					continue;
 				}
 
 				var dst = dx + dy * w;
-				if (alpha == 255) {
-					pixels[dst] = rgba;
-				} else {
-					var dstRgba = pixels[dst];
-					var dstR = (dstRgba >> 16) & 255;
-					var dstG = (dstRgba >> 8) & 255;
-					var dstB = dstRgba & 255;
-					var invA = 255 - alpha;
-					var srcR = (rgba >> 16) & 255;
-					var srcG = (rgba >> 8) & 255;
-					var srcB = rgba & 255;
-					var outR = Std.int((srcR * alpha + dstR * invA) / 255);
-					var outG = Std.int((srcG * alpha + dstG * invA) / 255);
-					var outB = Std.int((srcB * alpha + dstB * invA) / 255);
-					pixels[dst] = 0xFF000000 | (outR << 16) | (outG << 8) | outB;
-				}
+				blendPixel(dst, rgba, alpha);
 			}
 		}
 	}
@@ -175,7 +160,7 @@ class Screen {
 				if (src.grayscaleMask[srcIdx]) {
 					var palIdx = (colors >> (src.pixels[srcIdx] * 8)) & 255;
 					if (palIdx < 255) {
-						pixels[dx + dy * w] = Screen.palette[palIdx];
+						blendPixel(dx + dy * w, (alpha << 24) | (Screen.palette[palIdx] & 0xffffff), alpha);
 					}
 					continue;
 				}
@@ -190,9 +175,28 @@ class Screen {
 					rgba = (alpha << 24) | (Std.int((sr * tr) / 255) << 16) | (Std.int((sg * tg) / 255) << 8) | Std.int((sb * tb) / 255);
 				}
 
-				pixels[dx + dy * w] = rgba;
+				blendPixel(dx + dy * w, rgba, alpha);
 			}
 		}
+	}
+
+	inline function blendPixel(dst:Int, rgba:Int, alpha:Int):Void {
+		if (alpha == 255) {
+			pixels[dst] = rgba;
+			return;
+		}
+		var dstRgba = pixels[dst];
+		var dstR = (dstRgba >> 16) & 255;
+		var dstG = (dstRgba >> 8) & 255;
+		var dstB = dstRgba & 255;
+		var invA = 255 - alpha;
+		var srcR = (rgba >> 16) & 255;
+		var srcG = (rgba >> 8) & 255;
+		var srcB = rgba & 255;
+		var outR = Std.int((srcR * alpha + dstR * invA) / 255);
+		var outG = Std.int((srcG * alpha + dstG * invA) / 255);
+		var outB = Std.int((srcB * alpha + dstB * invA) / 255);
+		pixels[dst] = 0xFF000000 | (outR << 16) | (outG << 8) | outB;
 	}
 
 	public inline function setOffset(xOffset:Int, yOffset:Int) {

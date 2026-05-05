@@ -10,15 +10,13 @@ import hxd.Pixels;
 
 class GpuRenderer {
 	static inline var ATLAS_SIZE = 1024;
-	static inline var TILE_SIZE = 8;
-	static inline var TILES_PER_ROW = 128;
-	static inline var MAX_SLOTS = 16384;
+	static inline var MAX_SLOT_SIZE = 16;
 
 	var atlasPixels:Pixels;
 	var atlasTexture:Texture;
 	var atlasTile:H2dTile;
 	var atlasDirty:Bool = false;
-	var nextSlot:Int = 0;
+	var atlasBuckets:Array<AtlasBucket>;
 
 	// Atlas-path cache: id -> flip -> tile
 	var spriteCacheMap:haxe.ds.IntMap<haxe.ds.IntMap<H2dTile>>;
@@ -45,6 +43,11 @@ class GpuRenderer {
 		atlasPixels = Pixels.alloc(ATLAS_SIZE, ATLAS_SIZE, PixelFormat.RGBA);
 		atlasTexture = new Texture(ATLAS_SIZE, ATLAS_SIZE, [TextureFlags.Dynamic], h3d.mat.Texture.nativeFormat);
 		atlasTile = H2dTile.fromTexture(atlasTexture);
+		atlasBuckets = [
+			new AtlasBucket(4, 0,    256, ATLAS_SIZE),
+			new AtlasBucket(8, 256,  768, ATLAS_SIZE),
+			new AtlasBucket(16, 768, 256, ATLAS_SIZE)
+		];
 
 		spriteCacheMap = new haxe.ds.IntMap<haxe.ds.IntMap<H2dTile>>();
 		coloredSpriteCacheMap = new haxe.ds.IntMap<haxe.ds.IntMap<haxe.ds.IntMap<haxe.ds.IntMap<H2dTile>>>>();
@@ -102,24 +105,22 @@ class GpuRenderer {
 		var src = atlasSheet.atlas.sheet;
 		var sw = atlasSheet.spriteW;
 		var sh = atlasSheet.spriteH;
-		if (sw > TILE_SIZE || sh > TILE_SIZE) {
-			throw 'GpuRenderer.addSprite: sprite ${sw}x${sh} exceeds slot ${TILE_SIZE}x${TILE_SIZE}; multi-slot blits not yet supported';
-		}
+		var slot = allocateSlot(sw, sh, "addSprite");
 		var srcOriginX = atlasSheet.pixelOffsetX + info.col * sw;
 		var srcOriginY = atlasSheet.pixelOffsetY + info.row * sh;
 
 		var palette = id.isPalette();
 		var colors:Int = palette ? registry.palettes.get(id.getColorIndex()) : 0;
 
-		if (nextSlot >= MAX_SLOTS) return atlasTile.sub(0, 0, sw, sh);
-		var slot = nextSlot++;
-		var ax = (slot % TILES_PER_ROW) * TILE_SIZE;
-		var ay = Std.int(slot / TILES_PER_ROW) * TILE_SIZE;
+		if (slot == null) return atlasTile.sub(0, 0, sw, sh);
+		var ax = slot.x;
+		var ay = slot.y;
+		var slotSize = slot.size;
 
 		var mirrorX = (flip & 0x01) > 0;
 		var mirrorY = (flip & 0x02) > 0;
 
-		for (py in 0...TILE_SIZE) for (px in 0...TILE_SIZE) atlasPixels.setPixel(ax + px, ay + py, 0x00000000);
+		clearSlot(ax, ay, slotSize);
 
 		for (py in 0...sh) {
 			var ys = mirrorY ? (sh - 1 - py) : py;
@@ -133,7 +134,7 @@ class GpuRenderer {
 				if (palette && src.grayscaleMask[srcIdx]) {
 					var palIdx = (colors >> (src.pixels[srcIdx] * 8)) & 255;
 					if (palIdx < 255) {
-						atlasPixels.setPixel(ax + px, ay + py, Screen.palette[palIdx]);
+						atlasPixels.setPixel(ax + px, ay + py, (alpha << 24) | (Screen.palette[palIdx] & 0xffffff));
 					}
 					continue;
 				}
@@ -178,21 +179,19 @@ class GpuRenderer {
 		var src = atlasSheet.atlas.sheet;
 		var sw = atlasSheet.spriteW;
 		var sh = atlasSheet.spriteH;
-		if (sw > TILE_SIZE || sh > TILE_SIZE) {
-			throw 'GpuRenderer.addColoredSprite: sprite ${sw}x${sh} exceeds slot ${TILE_SIZE}x${TILE_SIZE}';
-		}
+		var slot = allocateSlot(sw, sh, "addColoredSprite");
 		var srcOriginX = atlasSheet.pixelOffsetX + info.col * sw;
 		var srcOriginY = atlasSheet.pixelOffsetY + info.row * sh;
 
-		if (nextSlot >= MAX_SLOTS) return atlasTile.sub(0, 0, sw, sh);
-		var slot = nextSlot++;
-		var ax = (slot % TILES_PER_ROW) * TILE_SIZE;
-		var ay = Std.int(slot / TILES_PER_ROW) * TILE_SIZE;
+		if (slot == null) return atlasTile.sub(0, 0, sw, sh);
+		var ax = slot.x;
+		var ay = slot.y;
+		var slotSize = slot.size;
 
 		var mirrorX = (flip & 0x01) > 0;
 		var mirrorY = (flip & 0x02) > 0;
 
-		for (py in 0...TILE_SIZE) for (px in 0...TILE_SIZE) atlasPixels.setPixel(ax + px, ay + py, 0x00000000);
+		clearSlot(ax, ay, slotSize);
 
 		for (py in 0...sh) {
 			var ys = mirrorY ? (sh - 1 - py) : py;
@@ -206,7 +205,7 @@ class GpuRenderer {
 				if (src.grayscaleMask[srcIdx]) {
 					var palIdx = (colors >> (src.pixels[srcIdx] * 8)) & 255;
 					if (palIdx < 255) {
-						atlasPixels.setPixel(ax + px, ay + py, Screen.palette[palIdx]);
+						atlasPixels.setPixel(ax + px, ay + py, (alpha << 24) | (Screen.palette[palIdx] & 0xffffff));
 					}
 					continue;
 				}
@@ -227,6 +226,16 @@ class GpuRenderer {
 
 		atlasDirty = true;
 		return atlasTile.sub(ax, ay, sw, sh);
+	}
+
+	function allocateSlot(sw:Int, sh:Int, op:String):Null<{x:Int, y:Int, size:Int}> {
+		var need = sw > sh ? sw : sh;
+		for (b in atlasBuckets) if (need <= b.slotSize) return b.alloc();
+		throw 'GpuRenderer.$op: sprite ${sw}x${sh} exceeds max slot ${MAX_SLOT_SIZE}x${MAX_SLOT_SIZE}; multi-slot blits not yet supported';
+	}
+
+	inline function clearSlot(ax:Int, ay:Int, slotSize:Int):Void {
+		for (py in 0...slotSize) for (px in 0...slotSize) atlasPixels.setPixel(ax + px, ay + py, 0x00000000);
 	}
 
 	public function buildOverlay(lightScreen:Screen, xa:Int, ya:Int) {
@@ -258,5 +267,32 @@ class GpuRenderer {
 		overlayBitmap.scaleY = sy;
 		primitives.scaleX = sx;
 		primitives.scaleY = sy;
+	}
+}
+
+private class AtlasBucket {
+	public var slotSize(default, null):Int;
+	var originY:Int;
+	var height:Int;
+	var slotsPerRow:Int;
+	var maxSlots:Int;
+	var nextSlot:Int = 0;
+
+	public function new(slotSize:Int, originY:Int, height:Int, atlasSize:Int) {
+		this.slotSize = slotSize;
+		this.originY = originY;
+		this.height = height;
+		slotsPerRow = Std.int(atlasSize / slotSize);
+		maxSlots = slotsPerRow * Std.int(height / slotSize);
+	}
+
+	public function alloc():Null<{x:Int, y:Int, size:Int}> {
+		if (nextSlot >= maxSlots) return null;
+		var slot = nextSlot++;
+		return {
+			x: (slot % slotsPerRow) * slotSize,
+			y: originY + Std.int(slot / slotsPerRow) * slotSize,
+			size: slotSize
+		};
 	}
 }
