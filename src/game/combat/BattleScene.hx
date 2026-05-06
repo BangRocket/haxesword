@@ -343,7 +343,9 @@ class BattleScene {
 		}
 
 		if (selectedUnit != null && t == selectedUnit && t.isAlive() && !isSpent(t)) {
-			beginPreview(selectedUnit, selectedUnit.x, selectedUnit.y, null);
+			selectedUnit = null;
+			activeOverlay = null;
+			actionMenu = [];
 			return;
 		}
 

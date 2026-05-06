@@ -3,6 +3,7 @@ package game.combat;
 class CellOverlay {
 	public var reachable:Array<Bool>;
 	public var attackRangeFromHere:Array<Bool>;
+	public var attackRangeAfterMove:Array<Bool>;
 	public var attackableFromHere:Array<Bool>;
 	public var attackableFromMove:Array<Bool>;
 	public var optimalApproachCell:Array<Int>;
@@ -13,6 +14,7 @@ class CellOverlay {
 		var n = BattleGrid.W * BattleGrid.H;
 		reachable           = [for (_ in 0...n) false];
 		attackRangeFromHere = [for (_ in 0...n) false];
+		attackRangeAfterMove = [for (_ in 0...n) false];
 		attackableFromHere  = [for (_ in 0...n) false];
 		attackableFromMove  = [for (_ in 0...n) false];
 		optimalApproachCell = [for (_ in 0...n) -1];
@@ -68,6 +70,20 @@ class CellOverlay {
 
 		// Move-then-strike attackables. Indirect units are deliberately excluded.
 		if (TacticalDamageModel.canAttackAfterMove(unit.unitType)) {
+			for (ai in 0...o.reachable.length) {
+				if (!o.reachable[ai]) continue;
+				var ax = ai % BattleGrid.W;
+				var ay = Std.int(ai / BattleGrid.W);
+				for (idx in 0...o.attackRangeAfterMove.length) {
+					var x = idx % BattleGrid.W;
+					var y = Std.int(idx / BattleGrid.W);
+					var distance = Std.int(Math.abs(x - ax) + Math.abs(y - ay));
+					if (TacticalDamageModel.inRange(unit.unitType, distance)) {
+						o.attackRangeAfterMove[idx] = true;
+					}
+				}
+			}
+
 			for (t in grid.occupants) {
 				if (t == null || t.side == unit.side || !t.isAlive()) continue;
 				var ti = grid.cellIndex(t.x, t.y);

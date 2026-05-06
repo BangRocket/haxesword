@@ -10,7 +10,7 @@ import game.exploration.MapTile.TerrainType;
 class SceneTargetingTest {
 	static function main():Void {
 		testIndirectRangeCellOpensStationaryFireOptions();
-		testClickingSelectedIndirectUnitOpensStationaryFireOptions();
+		testClickingSelectedUnitDeselectsIt();
 		trace("SceneTargetingTest: PASS");
 	}
 
@@ -23,13 +23,18 @@ class SceneTargetingTest {
 		assertFirstActionIsAttack(scene, "range-cell click should offer ranged attack");
 	}
 
-	static function testClickingSelectedIndirectUnitOpensStationaryFireOptions():Void {
+	static function testClickingSelectedUnitDeselectsIt():Void {
 		var scene = catapultScene();
 		scene.commitClick(2, 2);
 		scene.commitClick(2, 2);
 
-		assertMovePreviewAt(scene, 2, 2, "clicking selected Catapult should open current-tile menu");
-		assertFirstActionIsAttack(scene, "selected-unit click should offer ranged attack");
+		if (scene.selectedUnit != null) throw "clicking selected unit should clear selection";
+		if (scene.activeOverlay != null) throw "clicking selected unit should clear overlay";
+		switch (scene.phase) {
+			case SideTurn(_):
+			default:
+				throw 'clicking selected unit should stay in SideTurn, got ${scene.phase}';
+		}
 	}
 
 	static function catapultScene():BattleScene {

@@ -19,6 +19,8 @@ class TacticalDamageModelTest {
 		testCatapultCannotMoveAndAttack();
 		testCatapultCanAttackTargetAtRangeThreeFromCurrentTile();
 		testCatapultShowsEmptyRangeCellsFromCurrentTile();
+		testCavalryShowsMoveAndAttackArea();
+		testCatapultDoesNotShowMoveAndAttackArea();
 		testDirectSurvivorCanCounter();
 		trace("TacticalDamageModelTest: PASS");
 	}
@@ -134,6 +136,28 @@ class TacticalDamageModelTest {
 		var overlay = CellOverlay.compute(catapult, grid);
 		assertTrue(overlay.attackRangeFromHere[grid.cellIndex(5, 2)], "Catapult should show empty range-3 cells");
 		assertFalse(overlay.attackRangeFromHere[grid.cellIndex(3, 2)], "Catapult should not show adjacent minimum-range blind spot");
+	}
+
+	static function testCavalryShowsMoveAndAttackArea():Void {
+		var grid = new BattleGrid();
+		var swordsmanCreature = new Creature(5, "Swordsman", 10, 10, 6, 9, 35, 5, false, 0, false, 3);
+		var cavalry = new BattleUnit(1, swordsmanCreature, Side.Attacker, 1, 2, 2, 0);
+		grid.placeUnit(cavalry);
+
+		var overlay = CellOverlay.compute(cavalry, grid);
+		assertTrue(overlay.attackRangeAfterMove[grid.cellIndex(8, 3)], "Cavalry should threaten cells one step beyond its move range");
+		assertTrue(overlay.reachable[grid.cellIndex(8, 2)], "Cavalry should still show movement range");
+		assertTrue(overlay.attackRangeFromHere[grid.cellIndex(3, 2)], "Cavalry should still show current attack range");
+	}
+
+	static function testCatapultDoesNotShowMoveAndAttackArea():Void {
+		var grid = new BattleGrid();
+		var archerCreature = new Creature(2, "Archer", 6, 3, 2, 3, 10, 4, true, 12, false, 2);
+		var catapult = new BattleUnit(1, archerCreature, Side.Attacker, 1, 2, 2, 0);
+		grid.placeUnit(catapult);
+
+		var overlay = CellOverlay.compute(catapult, grid);
+		assertFalse(overlay.attackRangeAfterMove[grid.cellIndex(8, 2)], "Catapult should not show move-and-attack area");
 	}
 
 	static function testDirectSurvivorCanCounter():Void {
