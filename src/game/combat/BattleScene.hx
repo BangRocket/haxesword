@@ -342,6 +342,11 @@ class BattleScene {
 			return;
 		}
 
+		if (selectedUnit != null && t == selectedUnit && t.isAlive() && !isSpent(t)) {
+			beginPreview(selectedUnit, selectedUnit.x, selectedUnit.y, null);
+			return;
+		}
+
 		// Pick / switch a friendly unit.
 		if (t != null && t.side == currentSide && t.isAlive() && !isSpent(t)) {
 			selectedUnit = t;
@@ -352,6 +357,13 @@ class BattleScene {
 		if (selectedUnit == null || isSpent(selectedUnit)) return;
 
 		var idx = grid.cellIndex(cx, cy);
+
+		if (t == null
+			&& TacticalUnitDefs.get(selectedUnit.unitType).indirect
+			&& activeOverlay.attackRangeFromHere[idx]) {
+			beginPreview(selectedUnit, selectedUnit.x, selectedUnit.y, null);
+			return;
+		}
 
 		// Click an enemy attackable from the current tile.
 		if (t != null && t.side != currentSide && t.isAlive()
