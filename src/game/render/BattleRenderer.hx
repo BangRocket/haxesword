@@ -52,6 +52,7 @@ class BattleRenderer {
 				if (scene.activeOverlay != null && scene.selectedUnit != null) {
 					if      (scene.activeOverlay.attackableFromHere[idx]) col = redCol;
 					else if (scene.activeOverlay.attackableFromMove[idx]) col = orangeCol;
+					else if (scene.activeOverlay.attackRangeFromHere[idx]) col = redCol;
 					else if (scene.activeOverlay.reachable[idx])          col = blueCol;
 				}
 				if (x == previewDestX && y == previewDestY) col = previewCol;

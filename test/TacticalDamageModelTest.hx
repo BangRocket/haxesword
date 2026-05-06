@@ -1,6 +1,11 @@
 import game.combat.TacticalDamageModel;
 import game.combat.TacticalUnitType;
 import game.combat.TerrainProfile;
+import game.combat.BattleGrid;
+import game.combat.BattleUnit;
+import game.combat.CellOverlay;
+import game.combat.Creature;
+import game.combat.Side;
 
 class TacticalDamageModelTest {
 	static function main():Void {
@@ -12,6 +17,8 @@ class TacticalDamageModelTest {
 		testCoverReducesDamageByDefenderVisualHp();
 		testIndirectAttacksDoNotAllowCounter();
 		testCatapultCannotMoveAndAttack();
+		testCatapultCanAttackTargetAtRangeThreeFromCurrentTile();
+		testCatapultShowsEmptyRangeCellsFromCurrentTile();
 		testDirectSurvivorCanCounter();
 		trace("TacticalDamageModelTest: PASS");
 	}
@@ -102,6 +109,31 @@ class TacticalDamageModelTest {
 	static function testCatapultCannotMoveAndAttack():Void {
 		assertFalse(TacticalDamageModel.canAttackAfterMove(TacticalUnitType.Catapult), "Catapult cannot move and attack");
 		assertTrue(TacticalDamageModel.canAttackAfterMove(TacticalUnitType.Cavalry), "Cavalry can move and attack");
+	}
+
+	static function testCatapultCanAttackTargetAtRangeThreeFromCurrentTile():Void {
+		var grid = new BattleGrid();
+		var archerCreature = new Creature(2, "Archer", 6, 3, 2, 3, 10, 4, true, 12, false, 2);
+		var targetCreature = new Creature(3, "Goblin", 4, 2, 1, 2, 5, 5, false, 0, false, 1);
+		var catapult = new BattleUnit(1, archerCreature, Side.Attacker, 1, 2, 2, 0);
+		var target = new BattleUnit(2, targetCreature, Side.Defender, 1, 5, 2, 1);
+		grid.placeUnit(catapult);
+		grid.placeUnit(target);
+
+		var overlay = CellOverlay.compute(catapult, grid);
+		assertTrue(overlay.attackableFromHere[grid.cellIndex(5, 2)], "Catapult should attack a target at range 3");
+		assertFalse(overlay.attackableFromMove[grid.cellIndex(5, 2)], "Catapult should not move-then-attack");
+	}
+
+	static function testCatapultShowsEmptyRangeCellsFromCurrentTile():Void {
+		var grid = new BattleGrid();
+		var archerCreature = new Creature(2, "Archer", 6, 3, 2, 3, 10, 4, true, 12, false, 2);
+		var catapult = new BattleUnit(1, archerCreature, Side.Attacker, 1, 2, 2, 0);
+		grid.placeUnit(catapult);
+
+		var overlay = CellOverlay.compute(catapult, grid);
+		assertTrue(overlay.attackRangeFromHere[grid.cellIndex(5, 2)], "Catapult should show empty range-3 cells");
+		assertFalse(overlay.attackRangeFromHere[grid.cellIndex(3, 2)], "Catapult should not show adjacent minimum-range blind spot");
 	}
 
 	static function testDirectSurvivorCanCounter():Void {
