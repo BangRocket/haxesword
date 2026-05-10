@@ -1,5 +1,6 @@
 package game.combat;
 
+import game.Layout;
 import game.combat.Army;
 import game.combat.CreatureStack;
 import game.exploration.Hero;
@@ -21,14 +22,21 @@ import game.exploration.MapTile.TerrainType;
  * completes.
  */
 class BattleScene {
-	public static inline var ORIGIN_X = 8;
-	public static inline var ORIGIN_Y = 24;
+	// Origin and viewport align directly with the chrome's play area: the
+	// grid runs edge-to-edge between the side panels, top bar, and bottom
+	// strip. Battle content draws first; chrome renders on top so any
+	// bleed-over is covered by the panels.
+	public static inline var ORIGIN_X = Layout.PLAY_X;
+	public static inline var ORIGIN_Y = Layout.PLAY_Y;
+	public static inline var VIEW_W   = Layout.PLAY_W;
+	public static inline var VIEW_H   = Layout.PLAY_H;
 	public static inline var ANIM_TICKS = 24;
 	public static inline var AI_DELAY_TICKS = 12;
+	public static inline var SCROLL_SPEED = 4;
+	public static inline var SCROLL_EDGE_PX = 12;
 
 	public var grid:BattleGrid;
 	public var units:Array<BattleUnit>;
-	public var initiative:Initiative; // kept for round numbering / spell ticks
 	public var phase:BattlePhase;
 	public var activeOverlay:CellOverlay;
 	public var terrainProfile:TerrainProfile;
@@ -49,6 +57,11 @@ class BattleScene {
 	public var aiDelay:Int = 0;
 	public var lastResolutionLog:String = "Battle joined.";
 	public var rngSeed:Float = 0.123456;
+	public var fogOfWar:Bool = false;
+	// Camera scroll in pixels. (0,0) means the top-left of the grid is at
+	// (ORIGIN_X, ORIGIN_Y); scrolling shifts the visible window right/down.
+	public var camPxX:Float = 0;
+	public var camPxY:Float = 0;
 
 	public var roundNumber:Int = 1;
 	public var currentSide:Side = Attacker;
@@ -60,9 +73,10 @@ class BattleScene {
 	public function new(req:CombatRequest) {
 		grid = new BattleGrid();
 		units = [];
-		terrainProfile = terrainProfileFor(req.terrain);
+		fogOfWar = req.fogOfWar;
+		terrainProfile = baseTerrainFor(req.terrain);
+		seedTerrain(req);
 		deploy(req);
-		initiative = new Initiative(units);
 		attackerHero = req.attackerHero;
 		defenderHero = req.defenderHero;
 		attackerMana = attackerHero != null ? attackerHero.mana : 0;
@@ -74,13 +88,135 @@ class BattleScene {
 		if (isAttackerAI) aiDelay = AI_DELAY_TICKS;
 	}
 
-	function terrainProfileFor(terrain:TerrainType):TerrainProfile {
+	/**
+	 * The side whose perspective is shown in the renderer. Picks the first
+	 * non-AI side; falls back to currentSide for both-AI debug battles.
+	 */
+	public function viewingSide():Side {
+		if (!isAttackerAI) return Attacker;
+		if (!isDefenderAI) return Defender;
+		return currentSide;
+	}
+
+	public function visibilityFor(side:Side):BattleVisibility {
+		return BattleVisibility.compute(this, side);
+	}
+
+	function baseTerrainFor(terrain:TerrainType):TerrainProfile {
 		return switch (terrain) {
 			case Road, Dirt: TerrainProfile.road();
-			case Rock, Rough: new TerrainProfile("Rough", 2);
-			case Sand, Snow, Swamp: new TerrainProfile("Difficult", 1);
-			case Water: new TerrainProfile("Water", 0);
 			default: TerrainProfile.plain();
+		}
+	}
+
+	function seedTerrain(req:CombatRequest):Void {
+		// Paint the whole grid with the base, then scatter features so each
+		// battle has terrain to position around. Deployment columns (x=0,1
+		// and W-2,W-1) stay clear so units always have a passable spawn.
+		var base = terrainProfile;
+		for (i in 0...grid.terrain.length) grid.terrain[i] = base;
+
+		var rng = function():Float {
+			rngSeed = (rngSeed * 9301.0 + 49297.0) % 233280.0;
+			return rngSeed / 233280.0;
+		};
+
+		// Weather roll: 70% Clear, 15% Rain, 15% Snow.
+		var w = rng();
+		grid.weather = w < 0.70 ? Clear : (w < 0.85 ? Rain : Snow);
+		var safe = function(x:Int, y:Int):Bool {
+			return x >= 2 && x < BattleGrid.W - 2 && y >= 0 && y < BattleGrid.H;
+		};
+
+		var features:Array<{profile:TerrainProfile, count:Int, clump:Int}> = [
+			{profile: TerrainProfile.woods(),    count: 5, clump: 2},
+			{profile: TerrainProfile.rough(),    count: 2, clump: 1},
+		];
+
+		for (f in features) {
+			var placed = 0;
+			var attempts = 0;
+			while (placed < f.count && attempts < 40) {
+				attempts++;
+				var x = 2 + Std.int(rng() * (BattleGrid.W - 4));
+				var y = Std.int(rng() * BattleGrid.H);
+				if (!safe(x, y)) continue;
+				grid.setTerrain(x, y, f.profile);
+				placed++;
+				for (k in 0...f.clump) {
+					var dx = Std.int(rng() * 3) - 1;
+					var dy = Std.int(rng() * 3) - 1;
+					if (safe(x + dx, y + dy)) grid.setTerrain(x + dx, y + dy, f.profile);
+				}
+			}
+		}
+
+		// River + bridge pass. Painted last so the line survives feature
+		// scatter; bridge gives wheeled / tracked units exactly one crossing
+		// to plan around. Vertical river occasionally for variety.
+		var riverIsVertical = rng() < 0.5;
+		if (riverIsVertical) {
+			var rx = 4 + Std.int(rng() * (BattleGrid.W - 8));
+			for (ry in 0...BattleGrid.H) {
+				if (safe(rx, ry)) grid.setTerrain(rx, ry, TerrainProfile.river());
+			}
+			var by = Std.int(rng() * BattleGrid.H);
+			if (safe(rx, by)) grid.setTerrain(rx, by, TerrainProfile.bridge());
+		} else {
+			var ry = 2 + Std.int(rng() * (BattleGrid.H - 4));
+			for (rx in 2...(BattleGrid.W - 2)) {
+				grid.setTerrain(rx, ry, TerrainProfile.river());
+			}
+			var bx = 2 + Std.int(rng() * (BattleGrid.W - 4));
+			grid.setTerrain(bx, ry, TerrainProfile.bridge());
+		}
+
+		seedElevation(rng, safe);
+	}
+
+	/**
+	 * Paint a small-plus +1 hill in the middle-ish of the map using the
+	 * named ELEV1_R*_C* tiles from terrain_16. The plus footprint is
+	 * 4×4 cells with the four corners empty — exactly mirroring the demo
+	 * layout in the atlas. Future passes can place ELEV2 / ELEV3 chunks
+	 * and ramp connectors with the same approach.
+	 */
+	function seedElevation(rng:Void->Float, safe:Int->Int->Bool):Void {
+		// Anchor a single small-plus hill in the right half of the map so
+		// the player has to scroll to see it on first load.
+		var anchorX = BattleGrid.W - 8;
+		var anchorY = 4 + Std.int(rng() * 4);
+		paintElev1Plus(anchorX, anchorY, safe);
+
+		// One valley patch on the left half so something interesting sits
+		// near the human deployment.
+		var vx = 4 + Std.int(rng() * 4);
+		var vy = 2 + Std.int(rng() * (BattleGrid.H - 4));
+		for (dy in -1...2) {
+			for (dx in -1...2) {
+				var x = vx + dx;
+				var y = vy + dy;
+				if (safe(x, y) && grid.elevationAt(x, y) == 0) grid.setElevation(x, y, -1);
+			}
+		}
+	}
+
+	/**
+	 * Stamp an ELEV1 4×4 plus footprint anchored at top-left (ax, ay).
+	 * The 12 populated cells get elevation = 1 and the matching named
+	 * tile from `terrain_16`. Corners stay empty.
+	 */
+	function paintElev1Plus(ax:Int, ay:Int, safe:Int->Int->Bool):Void {
+		for (r in 0...4) {
+			for (c in 0...4) {
+				// Skip the four corners of the 4x4 (the plus footprint).
+				if ((r == 0 || r == 3) && (c == 0 || c == 3)) continue;
+				var x = ax + c;
+				var y = ay + r;
+				if (!safe(x, y)) continue;
+				grid.setElevation(x, y, 1);
+				grid.setElevationTile(x, y, 'ELEV1_R${r}_C${c}');
+			}
 		}
 	}
 
@@ -112,6 +248,22 @@ class BattleScene {
 
 	public inline function isAISide(side:Side):Bool {
 		return side == Attacker ? isAttackerAI : isDefenderAI;
+	}
+
+	public static inline var HERO_STAT_PCT_PER_POINT = 5;
+
+	public function heroAtkMod(side:Side, unitType:TacticalUnitType):Int {
+		var hero = side == Attacker ? attackerHero : defenderHero;
+		if (hero == null) return 100;
+		var doctrineDelta = hero.doctrine != null ? hero.doctrine.atk(Doctrine.categoryOf(unitType)) : 0;
+		return 100 + hero.attack * HERO_STAT_PCT_PER_POINT + doctrineDelta;
+	}
+
+	public function heroDefMod(side:Side, unitType:TacticalUnitType):Int {
+		var hero = side == Attacker ? attackerHero : defenderHero;
+		if (hero == null) return 100;
+		var doctrineDelta = hero.doctrine != null ? hero.doctrine.def(Doctrine.categoryOf(unitType)) : 0;
+		return 100 + hero.defense * HERO_STAT_PCT_PER_POINT + doctrineDelta;
 	}
 	public inline function bothSidesAI():Bool return isAttackerAI && isDefenderAI;
 	public inline function isSpent(u:BattleUnit):Bool return spent.exists(u.id);
@@ -168,6 +320,11 @@ class BattleScene {
 			roundNumber++;
 			attackerCastThisRound = false;
 			defenderCastThisRound = false;
+		}
+		// Defend stance survives the enemy's intervening turn but drops the
+		// moment the defender's own side is up to act again.
+		for (u in units) {
+			if (u.side == currentSide && u.isAlive()) u.defending = false;
 		}
 		phase = SideTurn(currentSide);
 		if (isAISide(currentSide)) aiDelay = AI_DELAY_TICKS;
@@ -266,8 +423,11 @@ class BattleScene {
 			attackerAmmo: attacker.ammo,
 			defenderType: defender.unitType,
 			defenderHp: defender.internalHp,
-			terrain: terrainProfile,
-			luck: Std.int(rngFn() * 10)
+			terrain: grid.terrainAt(defender.x, defender.y),
+			luck: Std.int(rngFn() * 10),
+			defenderDefending: defender.defending,
+			attackerAtkMod: heroAtkMod(attacker.side, attacker.unitType),
+			defenderDefMod: heroDefMod(defender.side, defender.unitType)
 		});
 		if (TacticalDamageModel.weaponUsesPrimaryAmmo(attacker.unitType, defender.unitType, attacker.ammo)) {
 			attacker.ammo--;
@@ -305,7 +465,7 @@ class BattleScene {
 		for (u in units) {
 			if (u.isAlive()) {
 				var bucket = u.side == Attacker ? attackerStacks : defenderStacks;
-				bucket.push(new CreatureStack(u.creature, u.count));
+				bucket.push(new CreatureStack(u.creature, u.survivorCount()));
 			} else {
 				if (u.side == Attacker) defenderXp += u.creature.hp * (u.creature.tier);
 				else                    attackerXp += u.creature.hp * (u.creature.tier);
@@ -360,9 +520,15 @@ class BattleScene {
 
 		var idx = grid.cellIndex(cx, cy);
 
+		// Indirect "fire from current position" preview: only fires when the
+		// clicked cell is in attack range AND not movable-to. If it's also
+		// reachable, the move branch below wins (otherwise an indirect unit
+		// could never *move* into its own attack-radius donut, which for a
+		// Catapult is most cells at distance 2-3).
 		if (t == null
 			&& TacticalUnitDefs.get(selectedUnit.unitType).indirect
-			&& activeOverlay.attackRangeFromHere[idx]) {
+			&& activeOverlay.attackRangeFromHere[idx]
+			&& !activeOverlay.reachable[idx]) {
 			beginPreview(selectedUnit, selectedUnit.x, selectedUnit.y, null);
 			return;
 		}
@@ -389,6 +555,12 @@ class BattleScene {
 			beginPreview(selectedUnit, cx, cy, null);
 			return;
 		}
+
+		// Click on anything irrelevant (out-of-range tile, friendly we
+		// can't act on, etc.) deselects so the player isn't stuck.
+		selectedUnit = null;
+		activeOverlay = null;
+		actionMenu = [];
 	}
 
 	function beginPreview(unit:BattleUnit, dx:Int, dy:Int, target:BattleUnit):Void {
@@ -403,12 +575,17 @@ class BattleScene {
 			actionMenu.push(AttackTarget(primaryTarget));
 		}
 		for (t in grid.occupants) {
-			if (t != null && canAttackFrom(unit, dx, dy, t, moved) && !menuHasAttackTarget(t)) {
-				actionMenu.push(AttackTarget(t));
-			}
+			if (t == null || t.side == unit.side || !t.isAlive()) continue;
+			if (!canAttackFrom(unit, dx, dy, t, moved) || menuHasAttackTarget(t)) continue;
+			actionMenu.push(AttackTarget(t));
 		}
-		actionMenu.push(WaitHere);
-		actionMenu.push(DefendHere);
+		// Move only appears when the preview destination differs from the
+		// unit's current cell — there's nothing to commit otherwise.
+		if (moved) actionMenu.push(MoveOnly);
+		// Defend / Wait are stationary actions; they discard the preview
+		// destination and act on the unit's current cell.
+		actionMenu.push(DefendInPlace);
+		actionMenu.push(WaitInPlace);
 		actionMenu.push(CancelPreview);
 	}
 
@@ -434,18 +611,22 @@ class BattleScene {
 						selectedUnit = null;
 						actionMenu = [];
 						startResolving(MoveAndAttack(unit, path, t));
-					case WaitHere:
+					case MoveOnly:
 						var path = pathTo(unit, dx, dy);
 						spent.set(unit.id, true);
 						selectedUnit = null;
 						actionMenu = [];
 						startResolving(Move(unit, path));
-					case DefendHere:
-						var path = pathTo(unit, dx, dy);
+					case DefendInPlace:
 						spent.set(unit.id, true);
 						selectedUnit = null;
 						actionMenu = [];
-						startResolving(MoveAndDefend(unit, path));
+						startResolving(Defend(unit));
+					case WaitInPlace:
+						spent.set(unit.id, true);
+						selectedUnit = null;
+						actionMenu = [];
+						startResolving(Wait(unit));
 					case CancelPreview:
 						cancelPreview();
 				}
@@ -458,6 +639,13 @@ class BattleScene {
 			case MovePreview(_, _, _, _):
 				phase = SideTurn(currentSide);
 				actionMenu = [];
+			case SideTurn(side) if (!isAISide(side)):
+				if (spellMode) { spellMode = false; return; }
+				if (selectedUnit != null) {
+					selectedUnit = null;
+					activeOverlay = null;
+					actionMenu = [];
+				}
 			default:
 		}
 	}
@@ -530,21 +718,56 @@ class BattleScene {
 	}
 
 	public inline function pixelToCell(px:Int, py:Int):Cell {
-		return {x: Math.floor((px - ORIGIN_X) / BattleGrid.CELL), y: Math.floor((py - ORIGIN_Y) / BattleGrid.CELL)};
+		return {
+			x: Math.floor((px - ORIGIN_X + camPxX) / BattleGrid.CELL),
+			y: Math.floor((py - ORIGIN_Y + camPxY) / BattleGrid.CELL)
+		};
+	}
+
+	/**
+	 * Edge-scroll the camera based on where the mouse is inside the play
+	 * viewport. Called once per tick from CombatDirector.
+	 */
+	public function tickCamera(mouseX:Int, mouseY:Int):Void {
+		var left = ORIGIN_X;
+		var right = ORIGIN_X + VIEW_W;
+		var top = ORIGIN_Y;
+		var bottom = ORIGIN_Y + VIEW_H;
+		if (mouseX >= left && mouseX <= right && mouseY >= top && mouseY <= bottom) {
+			if (mouseX < left + SCROLL_EDGE_PX)        camPxX -= SCROLL_SPEED;
+			else if (mouseX > right - SCROLL_EDGE_PX)  camPxX += SCROLL_SPEED;
+			if (mouseY < top + SCROLL_EDGE_PX)         camPxY -= SCROLL_SPEED;
+			else if (mouseY > bottom - SCROLL_EDGE_PX) camPxY += SCROLL_SPEED;
+		}
+		clampCamera();
+	}
+
+	public function clampCamera():Void {
+		var maxX = (BattleGrid.W * BattleGrid.CELL) - VIEW_W;
+		var maxY = (BattleGrid.H * BattleGrid.CELL) - VIEW_H;
+		if (maxX < 0) maxX = 0;
+		if (maxY < 0) maxY = 0;
+		if (camPxX < 0) camPxX = 0;
+		if (camPxX > maxX) camPxX = maxX;
+		if (camPxY < 0) camPxY = 0;
+		if (camPxY > maxY) camPxY = maxY;
 	}
 
 	function canAttackFrom(unit:BattleUnit, fromX:Int, fromY:Int, target:BattleUnit, moved:Bool):Bool {
 		if (target == null || target.side == unit.side || !target.isAlive()) return false;
 		if (moved && !TacticalDamageModel.canAttackAfterMove(unit.unitType)) return false;
 		var distance = Std.int(Math.abs(target.x - fromX) + Math.abs(target.y - fromY));
-		return TacticalDamageModel.inRange(unit.unitType, distance)
-			&& WeaponTable.canTarget(unit.unitType, target.unitType, unit.ammo);
+		if (!TacticalDamageModel.inRange(unit.unitType, distance)) return false;
+		if (!WeaponTable.canTarget(unit.unitType, target.unitType, unit.ammo)) return false;
+		if (distance > 1 && !grid.hasLineOfSight(fromX, fromY, target.x, target.y)) return false;
+		return true;
 	}
 }
 
 enum ActionMenuItem {
 	AttackTarget(target:BattleUnit);
-	WaitHere;
-	DefendHere;
+	MoveOnly;        // commit the previewed move, no other action
+	DefendInPlace;   // ignore preview destination; stay put with +def
+	WaitInPlace;     // ignore preview destination; stay put, no action
 	CancelPreview;
 }

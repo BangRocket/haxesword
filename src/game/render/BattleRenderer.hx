@@ -1,17 +1,21 @@
 package game.render;
 
+import engine.gfx.ChromeText;
 import engine.gfx.Color;
 import engine.gfx.Font;
 import engine.gfx.Screen;
 import engine.gfx.SpriteId;
 import engine.gfx.SpriteRegistry;
-import engine.level.tile.Tile;
+import game.Chrome;
+import game.level.tile.TerrainSprites;
+import game.level.tile.TerrainPalette;
+import game.Layout;
 import game.combat.BattleScene.ActionMenuItem;
 import game.combat.BattleGrid;
 import game.combat.BattleScene;
 import game.combat.BattleUnit;
+import game.combat.BattleVisibility;
 import game.combat.Side;
-import game.combat.Spells;
 import game.render.MovementArrowRenderer;
 
 /**
@@ -27,55 +31,119 @@ class BattleRenderer {
 	static var boundRegistry:SpriteRegistry = null;
 	static var cursorSelected:SpriteId = SpriteId.NONE;
 	static var movementGrid:SpriteId = SpriteId.NONE;
+	static var terrainBase:SpriteId = SpriteId.NONE;
+	// 9-slice menu frame sprites live in Font.menu*; here we only keep
+	// the row-selector trio used by the dropdown menu.
+	static var selectorL:SpriteId = SpriteId.NONE;
+	static var selectorR:SpriteId = SpriteId.NONE;
+	static var selectorFill:SpriteId = SpriteId.NONE;
+
+	// Palette passed to the COMBAT_TREE / COMBAT_TREE_ALT metatiles. The art
+	// uses palette slot 0; the others are unused so we leave them at -1
+	// (passthrough) and pick a green tint that reads against the woods base.
+	static var treePalette:TerrainPalette = new TerrainPalette(Color.get(-1, 121, 232, 121), 0, 0, 0, 0);
+
+	public static inline var MENU_TILE = 16;
+	public static inline var MENU_PAD_X = 8;
+	public static inline var MENU_PAD_Y = 4;
+	public static inline var END_TURN_BTN_W = 80; // 5 selector tiles
+	public static inline var END_TURN_BTN_H = 16;
+	public static inline var END_TURN_BTN_PAD = 8;
+
+	// Camera-aware cell-to-pixel helpers. The grid is virtually as large as
+	// W*CELL × H*CELL; the camera scrolls a viewport across it.
+	static inline function cellPx(scene:BattleScene, x:Int):Int
+		return Std.int(BattleScene.ORIGIN_X + x * BattleGrid.CELL - scene.camPxX);
+	static inline function cellPy(scene:BattleScene, y:Int):Int
+		return Std.int(BattleScene.ORIGIN_Y + y * BattleGrid.CELL - scene.camPxY);
 
 	public static function render(scene:BattleScene, screen:Screen, mouseX:Int = -1, mouseY:Int = -1):Void {
 		bindSprites(screen);
-		var grassId = Tile.grass.spriteId;
-		var bgCol     = Color.get(0, 232, 232, 232);
+		var groundId = terrainBase;
 		var blueCol   = Color.get(0, 224, 234, 244);
 		var orangeCol = Color.get(0, 542, 543, 532);
 		var redCol    = Color.get(0, 522, 521, 511);
+		var bothCol   = Color.get(0, 424, 324, 524);
 		var hoverCol  = Color.get(0, 555, 555, 555);
 		var previewCol = Color.get(0, 553, 553, 542);
 
 		var grid = scene.grid;
+		var vis = scene.visibilityFor(scene.viewingSide());
 		var previewDestX = -1, previewDestY = -1;
 		switch (scene.phase) {
 			case MovePreview(_, dx, dy, _): previewDestX = dx; previewDestY = dy;
 			default:
 		}
 
-		for (y in 0...BattleGrid.H) {
-			for (x in 0...BattleGrid.W) {
-				var col = bgCol;
+		// Elevation / ramp tint fallback for cells without a named tile.
+		var elevHillCol  = Color.get(0, 343, 332, 222);
+		var elevMountCol = Color.get(0, 543, 432, 322);
+		var elevValCol   = Color.get(0, 213, 224, 235);
+		var rampCol      = Color.get(0, 542, 442, 322);
+
+		// Cull to the visible window so off-screen cells don't bleed into
+		// chrome panels. One-cell pad on each side to cover edge fractions.
+		var firstX = Std.int(scene.camPxX / BattleGrid.CELL) - 1;
+		var lastX  = firstX + Std.int(BattleScene.VIEW_W / BattleGrid.CELL) + 3;
+		var firstY = Std.int(scene.camPxY / BattleGrid.CELL) - 1;
+		var lastY  = firstY + Std.int(BattleScene.VIEW_H / BattleGrid.CELL) + 3;
+		if (firstX < 0) firstX = 0;
+		if (firstY < 0) firstY = 0;
+		if (lastX > BattleGrid.W) lastX = BattleGrid.W;
+		if (lastY > BattleGrid.H) lastY = BattleGrid.H;
+
+		var registry = screen.spriteRegistry;
+		for (y in firstY...lastY) {
+			for (x in firstX...lastX) {
 				var idx = grid.cellIndex(x, y);
+				var terrain = grid.terrain[idx];
+				var col = terrain.tint;
+				var elev = grid.elevation[idx];
+				var tileName = grid.elevationTile[idx];
+				// Color override only when the named tile isn't present —
+				// once a sprite is assigned, the sprite carries the look.
+				if (tileName == null) {
+					if (grid.ramp[idx]) col = rampCol;
+					else if (elev == 1)  col = elevHillCol;
+					else if (elev == 2)  col = elevMountCol;
+					else if (elev == -1) col = elevValCol;
+				}
 				if (scene.activeOverlay != null && scene.selectedUnit != null) {
-					if      (scene.activeOverlay.attackableFromHere[idx]) col = redCol;
-					else if (scene.activeOverlay.attackableFromMove[idx]) col = orangeCol;
-					else if (scene.activeOverlay.attackRangeFromHere[idx]) col = redCol;
-					else if (scene.activeOverlay.attackRangeAfterMove[idx]) col = orangeCol;
-					else if (scene.activeOverlay.reachable[idx])          col = blueCol;
+					var ov = scene.activeOverlay;
+					if      (ov.attackableFromHere[idx])                       col = redCol;
+					else if (ov.attackableFromMove[idx])                       col = orangeCol;
+					else if (ov.reachable[idx] && ov.attackRangeFromHere[idx]) col = bothCol;
+					else if (ov.attackRangeFromHere[idx])                      col = redCol;
+					else if (ov.reachable[idx])                                col = blueCol;
+					else if (ov.attackRangeAfterMove[idx])                     col = orangeCol;
 				}
 				if (x == previewDestX && y == previewDestY) col = previewCol;
 				if (x == scene.hoverCell.x && y == scene.hoverCell.y) col = hoverCol;
-				TileFill.fill(screen,
-					BattleScene.ORIGIN_X + x * BattleGrid.CELL,
-					BattleScene.ORIGIN_Y + y * BattleGrid.CELL,
-					BattleGrid.CELL, BattleGrid.CELL,
-					grassId, col);
+				if (scene.fogOfWar && !vis.tileVisible[idx]) col = Color.get(0, 112, 112, 123);
+				var px = cellPx(scene, x);
+				var py = cellPy(scene, y);
+				TileFill.fill(screen, px, py, BattleGrid.CELL, BattleGrid.CELL, groundId, col);
+				if (tileName != null) {
+					// Stamp the named elevation sprite on top of the base.
+					var sid = registry.get(tileName);
+					if (!sid.isNone()) screen.renderSprite(px, py, sid, 0);
+				}
+				if (terrain.hideFow) {
+					var name = ((x * 7 + y * 13) & 1) == 0 ? "COMBAT_TREE" : "COMBAT_TREE_ALT";
+					TerrainSprites.renderMetaAt(screen, px, py, name, treePalette);
+				}
 			}
 		}
 		renderMovementGrid(scene, screen);
 		renderMovementArrows(scene, screen);
 		renderAIMovementArrows(scene, screen);
 
-		// Units.
+		// Units always render — battle FoW is cosmetic-only, tiles get a
+		// gray tint outside friendly vision but units are never hidden.
 		for (u in scene.units) {
 			if (!u.isAlive()) continue;
 			if (isSlidingUnit(scene, u)) continue;
-			renderUnit(scene, screen, u,
-				BattleScene.ORIGIN_X + u.x * BattleGrid.CELL,
-				BattleScene.ORIGIN_Y + u.y * BattleGrid.CELL);
+			renderUnit(scene, screen, u, cellPx(scene, u.x), cellPy(scene, u.y));
 		}
 		renderSlidingUnit(scene, screen);
 
@@ -83,85 +151,114 @@ class BattleRenderer {
 		if (scene.selectedUnit != null) {
 			var hi = Color.get(-1, 555, 550, 530);
 			screen.renderSpriteColored(
-				BattleScene.ORIGIN_X + scene.selectedUnit.x * BattleGrid.CELL,
-				BattleScene.ORIGIN_Y + scene.selectedUnit.y * BattleGrid.CELL,
+				cellPx(scene, scene.selectedUnit.x),
+				cellPy(scene, scene.selectedUnit.y),
 				cursorSelected, hi, 0);
 		}
 
-		var col    = Color.get(0, 555, 555, 555);
-		var dim    = Color.get(0, 333, 333, 333);
-		var youCol = Color.get(0, 252, 252, 252);
-		var aiCol  = Color.get(0, 522, 522, 522);
-		var phaseLabel = switch (scene.phase) {
-			case SideTurn(side):
-				'${side == Attacker ? "Attacker" : "Defender"} turn'
-				+ (scene.selectedUnit != null
-					? '  -  ${scene.selectedUnit.tacticalName()} ${scene.selectedUnit.visualHp()}HP selected'
-					: "");
-			case MovePreview(unit, dx, dy, _):
-				'${unit.tacticalName()} -> (${dx},${dy})  pick action';
-			case ResolvingAction(_): "...resolving";
-			case Resolved(w): w == Attacker ? "ATTACKER WINS - Enter to dismiss" : "DEFENDER WINS - Enter to dismiss";
-			case Deploying: "deploying...";
-		};
-		Font.draw('Round ${scene.roundNumber}   $phaseLabel', screen, 0, 0, col);
-		Font.draw(scene.lastResolutionLog, screen, 0, 8, dim);
-
-		// Banner.
-		switch (scene.phase) {
-			case SideTurn(side):
-				if (scene.isAISide(side)) Font.draw('AI TURN - please wait', screen, BattleScene.ORIGIN_X, BattleScene.ORIGIN_Y - 8, aiCol);
-				else                     Font.draw('YOUR TURN - click a unit, then a cell. [E] end turn.', screen, BattleScene.ORIGIN_X, BattleScene.ORIGIN_Y - 8, youCol);
-			case MovePreview(_, _, _, _):
-				Font.draw('Pick an action  -  right-click cancels', screen, BattleScene.ORIGIN_X, BattleScene.ORIGIN_Y - 8, youCol);
-			default:
-		}
-
-		// Hover damage forecast (only meaningful when a unit is selected).
-		switch (scene.phase) {
-			case SideTurn(side) if (!scene.isAISide(side)):
-				if (scene.selectedUnit != null && grid.inBounds(scene.hoverCell.x, scene.hoverCell.y)) {
-					var f = scene.previewAction(scene.hoverCell.x, scene.hoverCell.y);
-					if (f != null) {
-						Font.draw('Dmg ${f.minDamage}-${f.maxDamage}HP  Target ${f.defenderHpAfterMax}-${f.defenderHpAfterMin}HP (avg ${f.defenderHpAfterMid})',
-							screen, 0, screen.h - 32, col);
-						if (f.willTriggerRetaliation) {
-							Font.draw('Counter ${f.counterMinDamage}-${f.counterMaxDamage}HP  Attacker ${f.attackerHpAfterCounterMax}-${f.attackerHpAfterCounterMin}HP',
-								screen, 0, screen.h - 24, dim);
-						}
-					}
-				}
-			default:
-		}
-
-		// Spell HUD (active when it's the human side's turn).
-		switch (scene.phase) {
-			case SideTurn(side) if (!scene.isAISide(side)):
-				var hero = side == Attacker ? scene.attackerHero : scene.defenderHero;
-				var mana = side == Attacker ? scene.attackerMana : scene.defenderMana;
-				var alreadyCast = side == Attacker ? scene.attackerCastThisRound : scene.defenderCastThisRound;
-				if (hero != null) {
-					var label = scene.spellMode
-						? '[SPELL MODE] click an enemy   M cancel'
-						: alreadyCast
-							? 'Mana ${mana}   (already cast this round)'
-							: 'Mana ${mana}/${hero.knowledge * 10}   [M] Magic Arrow (${Spells.MAGIC_ARROW.manaCost} mana, ${hero.spellPower * Spells.MAGIC_ARROW.basePower} dmg)';
-					var spellCol = scene.spellMode
-						? Color.get(0, 525, 525, 525)
-						: alreadyCast || mana < Spells.MAGIC_ARROW.manaCost ? dim : col;
-					Font.draw(label, screen, 0, 16, spellCol);
-				}
-			default:
-		}
-
-		// Action menu — drawn near the unit's preview destination.
+		// Chrome panels render on top of battle content so any bleed past
+		// the play-area edges is covered. Action menu and End Turn button
+		// follow chrome so they sit above the panels they live on.
+		renderChrome(scene, screen);
+		renderEndTurnButton(scene, screen, mouseX, mouseY);
 		switch (scene.phase) {
 			case MovePreview(unit, dx, dy, _):
 				renderActionMenu(scene, screen, dx, dy, mouseX, mouseY);
 			default:
 		}
+	}
 
-		Font.draw('[click] select/preview   [right-click] cancel   [M] cast   [E] end turn   [Enter] dismiss', screen, 0, screen.h - 8, dim);
+	public static function endTurnButtonRect():{x:Int, y:Int, w:Int, h:Int} {
+		var by = Layout.PLAY_Y + Layout.PLAY_H + Std.int((Layout.BOT_BAR_H - END_TURN_BTN_H) / 2);
+		return {
+			x: Layout.SCREEN_W - END_TURN_BTN_W - END_TURN_BTN_PAD,
+			y: by,
+			w: END_TURN_BTN_W,
+			h: END_TURN_BTN_H
+		};
+	}
+
+	public static function hitTestEndTurnButton(scene:BattleScene, mouseX:Int, mouseY:Int):Bool {
+		var r = endTurnButtonRect();
+		return mouseX >= r.x && mouseX < r.x + r.w
+			&& mouseY >= r.y && mouseY < r.y + r.h;
+	}
+
+	static function renderEndTurnButton(scene:BattleScene, screen:Screen, mouseX:Int, mouseY:Int):Void {
+		var r = endTurnButtonRect();
+		var hovered = hitTestEndTurnButton(scene, mouseX, mouseY);
+		var col = Color.get(-1, 210, 320, 540);
+		// 3-slice selector as the button skin.
+		screen.renderSpriteColored(r.x, r.y, selectorL, col, 0);
+		var rightX = r.x + r.w - MENU_TILE;
+		screen.renderSpriteColored(rightX, r.y, selectorR, col, 0);
+		var fx = r.x + MENU_TILE;
+		while (fx < rightX) {
+			screen.renderSpriteColored(fx, r.y, selectorFill, col, 0);
+			fx += MENU_TILE;
+		}
+		var label = scene.isResolved() ? "Dismiss" : "End Turn";
+		var labelW = ChromeText.measure(label);
+		var textX = r.x + Std.int((r.w - labelW) / 2);
+		var textColor = hovered ? ChromeText.ORANGE_BRIGHT : ChromeText.BRIGHT;
+		ChromeText.draw(label, textX, r.y + 2, textColor);
+	}
+
+	static function renderChrome(scene:BattleScene, screen:Screen):Void {
+		var col    = Color.get(0, 555, 555, 555);
+		var dim    = Color.get(0, 333, 333, 333);
+		var orange = Color.get(0, 540, 320, 100);
+
+		var T = ChromeText;
+
+		// Top resource-style strip — battle-mode header.
+		Chrome.drawMenuPanel(screen, 0, 0, Layout.SCREEN_W, Layout.TOP_BAR_H);
+		var weatherLabel = switch (scene.grid.weather) {
+			case Rain: "  RAIN";
+			case Snow: "  SNOW";
+			default: "";
+		};
+		T.draw('Round ${scene.roundNumber}$weatherLabel   ${scene.lastResolutionLog}',
+			8, 6, T.BRIGHT);
+
+		// Left panel — attacker hero stats and selected-unit info.
+		Chrome.drawMenuPanel(screen, 0, Layout.PLAY_Y, Layout.LEFT_PANEL_W, Layout.PLAY_H);
+		renderSidePanel(scene, screen, Attacker, 0, Layout.PLAY_Y, Layout.LEFT_PANEL_W, "Attacker");
+
+		// Right panel — defender hero stats and the active selection summary.
+		Chrome.drawMenuPanel(screen, Layout.RIGHT_X, Layout.PLAY_Y, Layout.RIGHT_PANEL_W, Layout.PLAY_H);
+		renderSidePanel(scene, screen, Defender, Layout.RIGHT_X, Layout.PLAY_Y, Layout.RIGHT_PANEL_W, "Defender");
+
+		// Bottom strip — hosts the End Turn button (drawn after chrome by render()).
+		Chrome.drawMenuPanel(screen, 0, Layout.PLAY_Y + Layout.PLAY_H, Layout.SCREEN_W, Layout.BOT_BAR_H);
+	}
+
+	static function renderSidePanel(scene:BattleScene, screen:Screen, side:Side,
+	                                 px:Int, py:Int, pw:Int, heading:String):Void {
+		var T = ChromeText;
+		T.draw(heading, px + 4, py + 4, T.ORANGE_BRIGHT);
+		var hero = side == Attacker ? scene.attackerHero : scene.defenderHero;
+		var mana = side == Attacker ? scene.attackerMana : scene.defenderMana;
+		if (hero != null) {
+			T.draw(hero.name, px + 4, py + 16, T.BRIGHT);
+			T.draw('Army Atk ${hero.attack}', px + 4, py + 28, T.DIM);
+			Chrome.drawBar(screen, px + 4, py + 38, pw - 8, 3, hero.attack / 20.0, Chrome.BAR_ATTACK);
+			T.draw('Army Def ${hero.defense}', px + 4, py + 44, T.DIM);
+			Chrome.drawBar(screen, px + 4, py + 54, pw - 8, 3, hero.defense / 20.0, Chrome.BAR_DEFEND);
+			T.draw('Mana ${mana}/${hero.knowledge * 10}', px + 4, py + 60, T.DIM);
+			var manaPct = hero.knowledge > 0 ? mana / (hero.knowledge * 10.0) : 0;
+			Chrome.drawBar(screen, px + 4, py + 70, pw - 8, 3, manaPct, Chrome.BAR_MANA);
+		}
+
+		// On the active side's panel, show the selected-unit summary if any.
+		if (side == scene.currentSide && scene.selectedUnit != null) {
+			var u = scene.selectedUnit;
+			T.draw('Selected:', px + 4, py + 84, T.ORANGE_BRIGHT);
+			T.draw(u.tacticalName(), px + 4, py + 96, T.BRIGHT);
+			T.draw('HP ${u.visualHp()}/10', px + 4, py + 108, T.DIM);
+			if (u.ammo > 0) T.draw('Ammo ${u.ammo}', px + 4, py + 120, T.DIM);
+			if (u.defending) T.draw('Defending', px + 4, py + 132, T.ORANGE_BRIGHT);
+		}
 	}
 
 	static function bindSprites(screen:Screen):Void {
@@ -170,19 +267,30 @@ class BattleRenderer {
 		boundRegistry = registry;
 		cursorSelected = registry.get("CURSOR_SELECTED");
 		movementGrid = registry.get("MOVEMENT_GRID");
+		terrainBase = registry.get("TERRAIN_BASE_TL");
+		selectorL = registry.get("FRAME_MENU_SELECTOR_LEFT");
+		selectorR = registry.get("FRAME_MENU_SELECTOR_RIGHT");
+		selectorFill = registry.get("FRAME_MENU_SELECTOR_FILL");
 	}
 
 	static function renderMovementGrid(scene:BattleScene, screen:Screen):Void {
 		if (scene.selectedUnit == null || scene.activeOverlay == null) return;
-		var col = Color.get(-1, 330, 440, 550);
-		for (idx in 0...scene.activeOverlay.reachable.length) {
-			if (!scene.activeOverlay.reachable[idx]) continue;
+		var ov = scene.activeOverlay;
+		var moveCol   = Color.get(-1, 330, 440, 550);
+		var attackCol = Color.get(-1, 550, 330, 330);
+		var bothCol   = Color.get(-1, 550, 330, 550);
+		var n = scene.grid.occupants.length;
+		for (idx in 0...n) {
+			var reach = ov.reachable[idx];
+			var shoot = ov.attackRangeFromHere[idx];
+			var c:Int;
+			if      (reach && shoot) c = bothCol;
+			else if (reach)          c = moveCol;
+			else if (shoot)          c = attackCol;
+			else continue;
 			var x = idx % BattleGrid.W;
 			var y = Std.int(idx / BattleGrid.W);
-			screen.renderSpriteColored(
-				BattleScene.ORIGIN_X + x * BattleGrid.CELL,
-				BattleScene.ORIGIN_Y + y * BattleGrid.CELL,
-				movementGrid, col, 0);
+			screen.renderSpriteColored(cellPx(scene, x), cellPy(scene, y), movementGrid, c, 0);
 		}
 	}
 
@@ -208,8 +316,7 @@ class BattleRenderer {
 			var px = prev % BattleGrid.W;
 			var py = Std.int(prev / BattleGrid.W);
 			MovementArrowRenderer.renderInCell(screen,
-				BattleScene.ORIGIN_X + x * BattleGrid.CELL,
-				BattleScene.ORIGIN_Y + y * BattleGrid.CELL,
+				cellPx(scene, x), cellPy(scene, y),
 				BattleGrid.CELL, BattleGrid.CELL,
 				x - px, y - py,
 				col, i < path.length - 1);
@@ -226,8 +333,7 @@ class BattleRenderer {
 		for (i in 0...scene.aiMovePreviewPath.length) {
 			var step = scene.aiMovePreviewPath[i];
 			MovementArrowRenderer.renderInCell(screen,
-				BattleScene.ORIGIN_X + step.x * BattleGrid.CELL,
-				BattleScene.ORIGIN_Y + step.y * BattleGrid.CELL,
+				cellPx(scene, step.x), cellPy(scene, step.y),
 				BattleGrid.CELL, BattleGrid.CELL,
 				step.x - prevX, step.y - prevY,
 				col, i < scene.aiMovePreviewPath.length - 1);
@@ -241,9 +347,9 @@ class BattleRenderer {
 		if (unit == null || !unit.isAlive()) return;
 		var pos = slidingCell(scene, unit);
 		if (pos == null) return;
-		renderUnit(scene, screen, unit,
-			BattleScene.ORIGIN_X + Std.int(Math.round(pos.x * BattleGrid.CELL)),
-			BattleScene.ORIGIN_Y + Std.int(Math.round(pos.y * BattleGrid.CELL)));
+		var px = Std.int(BattleScene.ORIGIN_X + pos.x * BattleGrid.CELL - scene.camPxX);
+		var py = Std.int(BattleScene.ORIGIN_Y + pos.y * BattleGrid.CELL - scene.camPxY);
+		renderUnit(scene, screen, unit, px, py);
 	}
 
 	static function renderUnit(scene:BattleScene, screen:Screen, u:BattleUnit, px:Int, py:Int):Void {
@@ -344,16 +450,40 @@ class BattleRenderer {
 		}
 	}
 
-	public static inline var MENU_ROW_H = 10;
+	/**
+	 * Action-menu sizing. The frame is a 16×16 9-slice; each menu row is one
+	 * 16-tall slot inside the inner area. Width is sized to the longest
+	 * label rounded up to a 16-pixel multiple, with a minimum that fits the
+	 * 3-piece selector (left cap + fill + right cap = 48).
+	 */
+	public static function actionMenuSize(scene:BattleScene):{w:Int, h:Int} {
+		var maxLabelW = 0;
+		for (item in scene.actionMenu) {
+			var w = ChromeText.measure(labelFor(item));
+			if (w > maxLabelW) maxLabelW = w;
+		}
+		var innerW = maxLabelW + MENU_PAD_X * 2;
+		// Round up to next 16-multiple.
+		innerW = ((innerW + MENU_TILE - 1) >> 4) << 4;
+		if (innerW < 48) innerW = 48;
+		return {w: innerW + MENU_TILE * 2, h: scene.actionMenu.length * MENU_TILE + MENU_TILE * 2};
+	}
 
 	public static function actionMenuOrigin(scene:BattleScene):{x:Int, y:Int} {
 		switch (scene.phase) {
 			case MovePreview(_, dx, dy, _):
-				var ax = BattleScene.ORIGIN_X + (dx + 1) * BattleGrid.CELL + 2;
-				var ay = BattleScene.ORIGIN_Y + dy * BattleGrid.CELL;
-				if (ax + 80 > 320) ax = BattleScene.ORIGIN_X + dx * BattleGrid.CELL - 88;
-				if (ay + scene.actionMenu.length * MENU_ROW_H > 240) ay = 240 - scene.actionMenu.length * MENU_ROW_H - 8;
-				if (ay < 0) ay = 0;
+				var size = actionMenuSize(scene);
+				var ax = cellPx(scene, dx + 1) + 2;
+				var ay = cellPy(scene, dy);
+				// Flip to left side if a right-anchor would overflow the play area.
+				if (ax + size.w > Layout.PLAY_X + Layout.PLAY_W) {
+					ax = cellPx(scene, dx) - size.w - 2;
+				}
+				if (ax < Layout.PLAY_X) ax = Layout.PLAY_X;
+				if (ay + size.h > Layout.PLAY_Y + Layout.PLAY_H) {
+					ay = Layout.PLAY_Y + Layout.PLAY_H - size.h;
+				}
+				if (ay < Layout.PLAY_Y) ay = Layout.PLAY_Y;
 				return {x: ax, y: ay};
 			default:
 				return {x: 0, y: 0};
@@ -362,20 +492,39 @@ class BattleRenderer {
 
 	static function renderActionMenu(scene:BattleScene, screen:Screen, dx:Int, dy:Int, mouseX:Int, mouseY:Int):Void {
 		var origin = actionMenuOrigin(scene);
-		var col = Color.get(0, 555, 555, 555);
-		var hi  = Color.get(0, 252, 252, 252);
-		var dim = Color.get(0, 333, 333, 333);
+		var size = actionMenuSize(scene);
+		Chrome.drawMenuPanel(screen, origin.x, origin.y, size.w, size.h);
+		var innerX = origin.x + MENU_TILE;
+		var innerW = size.w - MENU_TILE * 2;
 		var hoverIdx = hitTestActionMenu(scene, mouseX, mouseY);
-		// Background tint.
-		var bgGrass = Tile.grass.spriteId;
-		var bgCol = Color.get(0, 110, 110, 110);
-		var w = 80;
-		var rows = scene.actionMenu.length;
-		TileFill.fill(screen, origin.x, origin.y, w, rows * MENU_ROW_H, bgGrass, bgCol);
-		for (i in 0...rows) {
+		for (i in 0...scene.actionMenu.length) {
+			var rowY = origin.y + MENU_TILE + i * MENU_TILE;
+			drawMenuRow(screen, innerX, rowY, innerW, i == hoverIdx);
 			var label = labelFor(scene.actionMenu[i]);
-			var rowCol = (i == hoverIdx) ? hi : col;
-			Font.draw((i == hoverIdx ? "> " : "  ") + label, screen, origin.x, origin.y + i * MENU_ROW_H + 1, rowCol);
+			var color = (i == hoverIdx) ? ChromeText.ORANGE_BRIGHT : ChromeText.BRIGHT;
+			// mago2/12px in a 16-tall row — nudge down a hair to vertically center.
+			ChromeText.draw(label, innerX + MENU_PAD_X, rowY + 2, color);
+		}
+	}
+
+	static function drawMenuRow(screen:Screen, innerX:Int, rowY:Int, innerW:Int, hovered:Bool):Void {
+		var col = Color.get(-1, 210, 320, 540);
+		if (hovered) {
+			screen.renderSpriteColored(innerX, rowY, selectorL, col, 0);
+			var rightX = innerX + innerW - MENU_TILE;
+			screen.renderSpriteColored(rightX, rowY, selectorR, col, 0);
+			var fx = innerX + MENU_TILE;
+			while (fx < rightX) {
+				screen.renderSpriteColored(fx, rowY, selectorFill, col, 0);
+				fx += MENU_TILE;
+			}
+		} else {
+			var fx = innerX;
+			var rightX = innerX + innerW;
+			while (fx < rightX) {
+				screen.renderSpriteColored(fx, rowY, Font.menuFill, col, 0);
+				fx += MENU_TILE;
+			}
 		}
 	}
 
@@ -383,10 +532,11 @@ class BattleRenderer {
 		switch (scene.phase) {
 			case MovePreview(_, _, _, _):
 				var origin = actionMenuOrigin(scene);
-				if (mouseX < origin.x || mouseX > origin.x + 80) return -1;
-				var rel = mouseY - origin.y;
+				var size = actionMenuSize(scene);
+				if (mouseX < origin.x + MENU_TILE || mouseX >= origin.x + size.w - MENU_TILE) return -1;
+				var rel = mouseY - (origin.y + MENU_TILE);
 				if (rel < 0) return -1;
-				var idx = Std.int(rel / MENU_ROW_H);
+				var idx = Std.int(rel / MENU_TILE);
 				if (idx < 0 || idx >= scene.actionMenu.length) return -1;
 				return idx;
 			default:
@@ -397,8 +547,9 @@ class BattleRenderer {
 	static function labelFor(item:ActionMenuItem):String {
 		return switch (item) {
 			case AttackTarget(t): 'Attack ${t.tacticalName()}';
-			case WaitHere:        "Wait";
-			case DefendHere:      "Defend (+def)";
+			case MoveOnly:        "Move";
+			case DefendInPlace:   "Defend";
+			case WaitInPlace:     "Wait";
 			case CancelPreview:   "Cancel";
 		};
 	}

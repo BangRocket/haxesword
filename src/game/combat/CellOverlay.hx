@@ -28,26 +28,41 @@ class CellOverlay {
 		o.moveCost[origin] = 0;
 		o.reachable[origin] = true;
 
-		// BFS bounded by tactical movement points. Terrain-specific costs route
-		// through TerrainProfile later; current battle cells cost 1.
-		var frontier:Array<Int> = [origin];
-		var unitMove = TacticalUnitDefs.get(unit.unitType).move;
-		while (frontier.length > 0) {
-			var idx = frontier.shift();
-			var ux = idx % BattleGrid.W;
-			var uy = Std.int(idx / BattleGrid.W);
-			var c = o.moveCost[idx];
-			if (c >= unitMove) continue;
-			for (n in BattleGrid.NEIGHBORS) {
-				var nx = ux + n.dx, ny = uy + n.dy;
+		// Dijkstra over the tactical grid. Variable per-tile costs (woods=2/3
+		// for treads/tires, mountain impassable for vehicles, etc.) demand
+		// path relaxation, so the original BFS is upgraded to a min-pick loop.
+		var def = TacticalUnitDefs.get(unit.unitType);
+		var unitMove = def.move;
+		var mt = def.movementType;
+		var n = grid.terrain.length;
+		var visited = [for (_ in 0...n) false];
+		while (true) {
+			var bestIdx = -1, bestCost = 1 << 30;
+			for (i in 0...n) {
+				if (visited[i] || o.moveCost[i] < 0) continue;
+				if (o.moveCost[i] < bestCost) { bestCost = o.moveCost[i]; bestIdx = i; }
+			}
+			if (bestIdx < 0 || bestCost >= unitMove) break;
+			visited[bestIdx] = true;
+			var ux = bestIdx % BattleGrid.W;
+			var uy = Std.int(bestIdx / BattleGrid.W);
+			for (nb in BattleGrid.NEIGHBORS) {
+				var nx = ux + nb.dx, ny = uy + nb.dy;
 				if (!grid.inBounds(nx, ny)) continue;
 				var ni = grid.cellIndex(nx, ny);
-				if (o.moveCost[ni] != -1) continue;
-				if (!grid.isPassable(nx, ny)) continue;
-				o.moveCost[ni] = c + 1;
-				o.predecessor[ni] = idx;
-				o.reachable[ni] = true;
-				frontier.push(ni);
+				if (visited[ni]) continue;
+				if (!grid.canPathThrough(nx, ny, mt, unit.side)) continue;
+				var step = grid.moveCostFor(nx, ny, mt);
+				if (step <= 0) continue;
+				var newCost = bestCost + step;
+				if (newCost > unitMove) continue;
+				if (o.moveCost[ni] == -1 || newCost < o.moveCost[ni]) {
+					o.moveCost[ni] = newCost;
+					o.predecessor[ni] = bestIdx;
+					// Allies block landing but not transit (canPathThrough
+					// already filtered enemies out).
+					o.reachable[ni] = grid.occupants[ni] == null;
+				}
 			}
 		}
 
@@ -55,15 +70,15 @@ class CellOverlay {
 			var x = idx % BattleGrid.W;
 			var y = Std.int(idx / BattleGrid.W);
 			var distance = Std.int(Math.abs(x - unit.x) + Math.abs(y - unit.y));
-			if (TacticalDamageModel.inRange(unit.unitType, distance)) {
-				o.attackRangeFromHere[idx] = true;
-			}
+			if (!TacticalDamageModel.inRange(unit.unitType, distance)) continue;
+			if (distance > 1 && !grid.hasLineOfSight(unit.x, unit.y, x, y)) continue;
+			o.attackRangeFromHere[idx] = true;
 		}
 
 		for (t in grid.occupants) {
 			if (t == null || t.side == unit.side || !t.isAlive()) continue;
 			var ti = grid.cellIndex(t.x, t.y);
-			if (canAttackFrom(unit, t, unit.x, unit.y, false)) {
+			if (canAttackFrom(unit, t, unit.x, unit.y, false, grid)) {
 				o.attackableFromHere[ti] = true;
 			}
 		}
@@ -94,7 +109,7 @@ class CellOverlay {
 					if (!o.reachable[ai]) continue;
 					var ax = ai % BattleGrid.W;
 					var ay = Std.int(ai / BattleGrid.W);
-					if (!canAttackFrom(unit, t, ax, ay, true)) continue;
+					if (!canAttackFrom(unit, t, ax, ay, true, grid)) continue;
 					var c = o.moveCost[ai];
 					if (c < bestCost) { bestCost = c; bestApproach = ai; }
 					else if (c == bestCost && ay == t.y) bestApproach = ai;
@@ -109,10 +124,13 @@ class CellOverlay {
 		return o;
 	}
 
-	static function canAttackFrom(unit:BattleUnit, target:BattleUnit, fromX:Int, fromY:Int, moved:Bool):Bool {
+
+	static function canAttackFrom(unit:BattleUnit, target:BattleUnit, fromX:Int, fromY:Int, moved:Bool, grid:BattleGrid):Bool {
 		if (moved && !TacticalDamageModel.canAttackAfterMove(unit.unitType)) return false;
 		var distance = Std.int(Math.abs(target.x - fromX) + Math.abs(target.y - fromY));
-		return TacticalDamageModel.inRange(unit.unitType, distance)
-			&& WeaponTable.canTarget(unit.unitType, target.unitType, unit.ammo);
+		if (!TacticalDamageModel.inRange(unit.unitType, distance)) return false;
+		if (!WeaponTable.canTarget(unit.unitType, target.unitType, unit.ammo)) return false;
+		if (distance > 1 && !grid.hasLineOfSight(fromX, fromY, target.x, target.y)) return false;
+		return true;
 	}
 }

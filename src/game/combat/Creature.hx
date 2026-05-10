@@ -1,31 +1,22 @@
 package game.combat;
 
+/**
+ * Strategic-layer creature definition. The tactical model reads
+ * unit stats from `TacticalUnitDefs` (keyed by `TacticalUnitType` via
+ * `TacticalUnitMapping`); these fields are kept only for the strategic
+ * layer's purposes — display, XP scoring, and large-unit deployment.
+ */
 class Creature {
 	public var id:Int;
 	public var name:String;
-	public var attack:Int;
-	public var defense:Int;
-	public var damageMin:Int;
-	public var damageMax:Int;
-	public var hp:Int;
-	public var speed:Int;
-	public var isShooter:Bool;
-	public var shotsPerBattle:Int;
-	public var isLarge:Bool;
-	public var tier:Int;
+	public var hp:Int;          // XP scoring weight on kill
+	public var isLarge:Bool;    // 2-tile footprint (vestigial today; battle still treats as 1-tile)
+	public var tier:Int;        // XP scoring multiplier
 
-	public function new(id:Int, name:String, atk:Int, def:Int, dmin:Int, dmax:Int, hp:Int, speed:Int,
-	                    isShooter:Bool = false, shots:Int = 0, isLarge:Bool = false, tier:Int = 1) {
+	public function new(id:Int, name:String, hp:Int, isLarge:Bool = false, tier:Int = 1) {
 		this.id = id;
 		this.name = name;
-		this.attack = atk;
-		this.defense = def;
-		this.damageMin = dmin;
-		this.damageMax = dmax;
 		this.hp = hp;
-		this.speed = speed;
-		this.isShooter = isShooter;
-		this.shotsPerBattle = shots;
 		this.isLarge = isLarge;
 		this.tier = tier;
 	}

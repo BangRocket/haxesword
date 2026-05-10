@@ -8,6 +8,9 @@ typedef TacticalDamageInput = {
 	var defenderHp:Int;
 	var terrain:TerrainProfile;
 	var luck:Int;
+	@:optional var defenderDefending:Bool;
+	@:optional var attackerAtkMod:Int;  // percent; 100 = baseline
+	@:optional var defenderDefMod:Int;  // percent; 100 = baseline
 }
 
 class TacticalDamageModel {
@@ -31,10 +34,16 @@ class TacticalDamageModel {
 		if (luck < 0) luck = 0;
 		if (luck > 9) luck = 9;
 
+		// AW formula stages: HP scale → attack CO mod → luck → defense CO mod → terrain.
 		var scaled = weapon.baseDamage * (attackerVisualHp / 10.0);
-		var withLuck = scaled + luck;
-		var coverReduction = input.terrain.cover * defenderVisualHp;
-		return Std.int(Math.floor(Math.max(0, withLuck - coverReduction)));
+		var atkMod = (input.attackerAtkMod != null) ? input.attackerAtkMod : 100;
+		var atkScaled = scaled * (atkMod / 100.0);
+		var withLuck = atkScaled + luck;
+		var defMod = (input.defenderDefMod != null && input.defenderDefMod > 0) ? input.defenderDefMod : 100;
+		var afterDef = withLuck * (100.0 / defMod);
+		var effectiveCover = input.terrain.cover + (input.defenderDefending == true ? 1 : 0);
+		var coverReduction = effectiveCover * defenderVisualHp;
+		return Std.int(Math.floor(Math.max(0, afterDef - coverReduction)));
 	}
 
 	public static function weaponUsesPrimaryAmmo(attacker:TacticalUnitType, defender:TacticalUnitType, ammo:Int):Bool {
