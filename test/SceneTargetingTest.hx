@@ -5,7 +5,7 @@ import game.combat.CombatRequest;
 import game.combat.CreatureStack;
 import game.combat.Creatures;
 import game.combat.BattlePhase;
-import game.exploration.MapTile.TerrainType;
+import game.util.MapTile.TerrainType;
 
 class SceneTargetingTest {
 	static function main():Void {

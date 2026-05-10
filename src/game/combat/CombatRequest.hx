@@ -1,7 +1,7 @@
 package game.combat;
 
 import game.combat.Army;
-import game.exploration.MapTile.TerrainType;
+import game.util.MapTile.TerrainType;
 
 class CombatRequest {
 	public var attacker:Army;

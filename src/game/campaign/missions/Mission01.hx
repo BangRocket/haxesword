@@ -7,7 +7,7 @@ import game.campaign.TerrainKind;
 import game.campaign.UnitPlacement;
 import game.campaign.VictoryCondition;
 import game.combat.TacticalUnitType;
-import game.exploration.MapTile.TerrainType;
+import game.util.MapTile.TerrainType;
 
 class Mission01 {
 	static var cached:MissionDef;

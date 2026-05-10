@@ -7,7 +7,7 @@ import game.campaign.VictoryCondition;
 import game.campaign.AiPersonality;
 import game.campaign.missions.Mission01;
 import game.combat.TacticalUnitType;
-import game.exploration.MapTile.TerrainType;
+import game.util.MapTile.TerrainType;
 
 class MissionDefTest {
 	static var failures:Int = 0;

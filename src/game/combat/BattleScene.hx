@@ -3,7 +3,7 @@ package game.combat;
 import game.Layout;
 import game.combat.Army;
 import game.combat.CreatureStack;
-import game.exploration.MapTile.TerrainType;
+import game.util.MapTile.TerrainType;
 
 /**
  * Advance Wars-flavored combat scene:

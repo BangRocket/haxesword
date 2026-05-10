@@ -1,6 +1,6 @@
 package game.campaign;
 
-import game.exploration.MapTile.TerrainType;
+import game.util.MapTile.TerrainType;
 
 class MissionDef {
 	public var id:String;
