@@ -7,6 +7,7 @@ import engine.gfx.Screen;
 class Menu {
 	var engine:Engine;
 	var input:InputHandler;
+	public var closeCallback:Void->Void = null;
 
 	public function new() {}
 

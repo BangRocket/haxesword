@@ -52,10 +52,13 @@ class GpuRenderer {
 		spriteCacheMap = new haxe.ds.IntMap<haxe.ds.IntMap<H2dTile>>();
 		coloredSpriteCacheMap = new haxe.ds.IntMap<haxe.ds.IntMap<haxe.ds.IntMap<haxe.ds.IntMap<H2dTile>>>>();
 
+		// Order matters: primitives is added first so sprites in tileGroup
+		// layer on top. fillRect chrome backgrounds otherwise overdraw text,
+		// FRAME_*, and any other sprite content rendered "onto" a panel.
+		primitives = new h2d.Graphics(scene);
+
 		tileGroup = new TileGroup(atlasTile, scene);
 		tileGroup.smooth = false;
-
-		primitives = new h2d.Graphics(scene);
 
 		overlayPixels = Pixels.alloc(w, h, PixelFormat.RGBA);
 		overlayTexture = new Texture(w, h, [TextureFlags.Dynamic], h3d.mat.Texture.nativeFormat);

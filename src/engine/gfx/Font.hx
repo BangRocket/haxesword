@@ -19,6 +19,18 @@ class Font {
 	public static var frameEdgeHId:SpriteId = SpriteId.NONE;
 	public static var frameEdgeVId:SpriteId = SpriteId.NONE;
 
+	// 16x16 menu-frame 9-slice + center fill, used by both the in-battle
+	// dropdown menu and the chrome panels (top bar, side panels, bottom strip).
+	public static var menuTL:SpriteId = SpriteId.NONE;
+	public static var menuTR:SpriteId = SpriteId.NONE;
+	public static var menuBL:SpriteId = SpriteId.NONE;
+	public static var menuBR:SpriteId = SpriteId.NONE;
+	public static var menuET:SpriteId = SpriteId.NONE;
+	public static var menuEB:SpriteId = SpriteId.NONE;
+	public static var menuEL:SpriteId = SpriteId.NONE;
+	public static var menuER:SpriteId = SpriteId.NONE;
+	public static var menuFill:SpriteId = SpriteId.NONE;
+
 	public static function init(registry:SpriteRegistry):Void {
 		glyphIds = [];
 		for (id in registry.getAnim("FONT_ROW_0")) glyphIds.push(id);
@@ -26,6 +38,15 @@ class Font {
 		frameCornerId = registry.get("FRAME_CORNER");
 		frameEdgeHId  = registry.get("FRAME_EDGE_H");
 		frameEdgeVId  = registry.get("FRAME_EDGE_V");
+		menuTL = registry.get("FRAME_MENU_CORNER_TOP_LEFT");
+		menuTR = registry.get("FRAME_MENU_CORNER_TOP_RIGHT");
+		menuBL = registry.get("FRAME_MENU_CORNER_BOTTOM_LEFT");
+		menuBR = registry.get("FRAME_MENU_CORNER_BOTTOM_RIGHT");
+		menuET = registry.get("FRAME_MENU_EDGE_TOP");
+		menuEB = registry.get("FRAME_MENU_EDGE_BOTTOM");
+		menuEL = registry.get("FRAME_MENU_EDGE_LEFT");
+		menuER = registry.get("FRAME_MENU_EDGE_RIGHT");
+		menuFill = registry.get("FRAME_MENU_FILL");
 	}
 
 	public static function draw(msg:String, screen:Screen, x:Int, y:Int, col:Int) {
