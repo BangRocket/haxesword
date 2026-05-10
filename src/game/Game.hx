@@ -11,6 +11,8 @@ import engine.level.tile.Tile;
 import hxd.Window;
 import game.Scene;
 import game.SceneTransition;
+import game.combat.Creatures;
+import game.level.tile.TerrainSprites;
 import game.scenes.BootScene;
 import game.scenes.ResultScreen;
 
@@ -67,6 +69,10 @@ class Game extends Engine {
 		} catch (e:Dynamic) {
 			trace('[chrome-text] mago3 load failed ($e); large text falls back to body font');
 		}
+
+		TerrainSprites.init(spriteRegistry);
+		Tile.grass.spriteId = TerrainSprites.TILE_GRASS;
+		Creatures.init();
 
 		scene = new BootScene();
 	}
