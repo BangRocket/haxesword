@@ -2,7 +2,7 @@
 	"atlases": [
 		{
 			"name": "tiny_terrain_main",
-			"image": "sprites/tiny_swords/tilemap_color1.png",
+			"image": "sprites/tiny_swords/Tileset/Tilemap_color1.png",
 			"sheets": [
 				{
 					"name": "main_64",
@@ -17,7 +17,7 @@
 		},
 		{
 			"name": "tiny_terrain_water",
-			"image": "sprites/tiny_swords/water.png",
+			"image": "sprites/tiny_swords/Water/Water.png",
 			"sheets": [
 				{
 					"name": "water_64",
@@ -32,7 +32,7 @@
 		},
 		{
 			"name": "tiny_terrain_bridge",
-			"image": "sprites/tiny_swords/bridge_all.png",
+			"image": "sprites/tiny_swords/Bridge/Bridge_All.png",
 			"sheets": [
 				{
 					"name": "bridge_64",
@@ -47,7 +47,7 @@
 		},
 		{
 			"name": "tiny_terrain_bush",
-			"image": "sprites/tiny_swords/bushes/bush1.png",
+			"image": "sprites/tiny_swords/Decorations/Bushes/Bushe1.png",
 			"sheets": [
 				{
 					"name": "bush_64",
