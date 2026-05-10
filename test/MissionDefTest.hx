@@ -1,3 +1,4 @@
+import game.campaign.MissionAdapter;
 import game.campaign.MissionDef;
 import game.campaign.SideDef;
 import game.campaign.TerrainKind;
@@ -45,6 +46,8 @@ class MissionDefTest {
 		testValidateRejectsZeroCount();
 		testValidateRejectsHpOutOfRange();
 		testBuildIsDefensive();
+		testAdapterProducesArmies();
+		testAdapterPropagatesAiFlag();
 		Sys.println('---');
 		if (failures > 0) {
 			Sys.println('$failures FAILURE(S)');
@@ -107,5 +110,22 @@ class MissionDefTest {
 		var s2 = def.build();
 		s1.terrain[0][0] = TerrainKind.Sea;
 		assertTrue(s1.terrain[0][0] != s2.terrain[0][0], 'build returns independent state');
+	}
+
+	static function testAdapterProducesArmies():Void {
+		var state = Mission01.get().build();
+		var setup = MissionAdapter.setup(state);
+		assertTrue(setup.request != null, 'request produced');
+		assertEquals(3, setup.request.attacker.stacks.length, '3 attacker stacks');
+		assertEquals(3, setup.request.defender.stacks.length, '3 defender stacks');
+		assertEquals("player", setup.attackerSideId, 'attacker labelled "player"');
+		assertEquals("enemy",  setup.defenderSideId, 'defender labelled "enemy"');
+	}
+
+	static function testAdapterPropagatesAiFlag():Void {
+		var state = Mission01.get().build();
+		var setup = MissionAdapter.setup(state);
+		assertEquals(false, setup.attackerIsAi, 'attacker is human');
+		assertEquals(true,  setup.defenderIsAi, 'defender is AI');
 	}
 }

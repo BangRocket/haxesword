@@ -1,4 +1,10 @@
+-lib heaps
+-lib hlsdl
+-lib hlopenal
+-D hlopenal
+-lib haxeui-core
+-lib haxeui-heaps
 -cp src
 -cp test
 -main MissionDefTest
---interp
+-hl /tmp/haxecraft_mission_test.hl
