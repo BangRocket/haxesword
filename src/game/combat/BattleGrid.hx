@@ -3,7 +3,7 @@ package game.combat;
 class BattleGrid {
 	public static inline var W = 24;
 	public static inline var H = 16;
-	public static inline var CELL = 16;
+	public static inline var CELL = 64;
 
 	public static var NEIGHBORS:Array<{dx:Int, dy:Int}> = [
 		{dx:  0, dy: -1},

@@ -7,8 +7,9 @@ import engine.gfx.Screen;
 import engine.gfx.SpriteId;
 import engine.gfx.SpriteRegistry;
 import game.Chrome;
+import game.combat.TerrainProfile;
+import game.level.tile.TerrainKind;
 import game.level.tile.TerrainSprites;
-import game.level.tile.TerrainPalette;
 import game.Layout;
 import game.combat.BattleScene.ActionMenuItem;
 import game.combat.BattleGrid;
@@ -31,7 +32,6 @@ class BattleRenderer {
 	static var boundRegistry:SpriteRegistry = null;
 	static var cursorSelected:SpriteId = SpriteId.NONE;
 	static var movementGrid:SpriteId = SpriteId.NONE;
-	static var terrainBase:SpriteId = SpriteId.NONE;
 	// 9-slice menu frame sprites live in Font.menu*; here we only keep
 	// the row-selector trio used by the dropdown menu.
 	static var selectorL:SpriteId = SpriteId.NONE;
@@ -41,7 +41,8 @@ class BattleRenderer {
 	// Palette passed to the COMBAT_TREE / COMBAT_TREE_ALT metatiles. The art
 	// uses palette slot 0; the others are unused so we leave them at -1
 	// (passthrough) and pick a green tint that reads against the woods base.
-	static var treePalette:TerrainPalette = new TerrainPalette(Color.get(-1, 121, 232, 121), 0, 0, 0, 0);
+	// Bush overlay color tint reserved for future use (currently unused since
+	// Tiny Swords bush sprites carry their own color).
 
 	public static inline var MENU_TILE = 16;
 	public static inline var MENU_PAD_X = 8;
@@ -59,7 +60,6 @@ class BattleRenderer {
 
 	public static function render(scene:BattleScene, screen:Screen, mouseX:Int = -1, mouseY:Int = -1):Void {
 		bindSprites(screen);
-		var groundId = terrainBase;
 		var blueCol   = Color.get(0, 224, 234, 244);
 		var orangeCol = Color.get(0, 542, 543, 532);
 		var redCol    = Color.get(0, 522, 521, 511);
@@ -75,12 +75,6 @@ class BattleRenderer {
 			default:
 		}
 
-		// Elevation / ramp tint fallback for cells without a named tile.
-		var elevHillCol  = Color.get(0, 343, 332, 222);
-		var elevMountCol = Color.get(0, 543, 432, 322);
-		var elevValCol   = Color.get(0, 213, 224, 235);
-		var rampCol      = Color.get(0, 542, 442, 322);
-
 		// Cull to the visible window so off-screen cells don't bleed into
 		// chrome panels. One-cell pad on each side to cover edge fractions.
 		var firstX = Std.int(scene.camPxX / BattleGrid.CELL) - 1;
@@ -92,45 +86,41 @@ class BattleRenderer {
 		if (lastX > BattleGrid.W) lastX = BattleGrid.W;
 		if (lastY > BattleGrid.H) lastY = BattleGrid.H;
 
-		var registry = screen.spriteRegistry;
 		for (y in firstY...lastY) {
 			for (x in firstX...lastX) {
 				var idx = grid.cellIndex(x, y);
 				var terrain = grid.terrain[idx];
-				var col = terrain.tint;
-				var elev = grid.elevation[idx];
-				var tileName = grid.elevationTile[idx];
-				// Color override only when the named tile isn't present —
-				// once a sprite is assigned, the sprite carries the look.
-				if (tileName == null) {
-					if (grid.ramp[idx]) col = rampCol;
-					else if (elev == 1)  col = elevHillCol;
-					else if (elev == 2)  col = elevMountCol;
-					else if (elev == -1) col = elevValCol;
-				}
-				if (scene.activeOverlay != null && scene.selectedUnit != null) {
-					var ov = scene.activeOverlay;
-					if      (ov.attackableFromHere[idx])                       col = redCol;
-					else if (ov.attackableFromMove[idx])                       col = orangeCol;
-					else if (ov.reachable[idx] && ov.attackRangeFromHere[idx]) col = bothCol;
-					else if (ov.attackRangeFromHere[idx])                      col = redCol;
-					else if (ov.reachable[idx])                                col = blueCol;
-					else if (ov.attackRangeAfterMove[idx])                     col = orangeCol;
-				}
-				if (x == previewDestX && y == previewDestY) col = previewCol;
-				if (x == scene.hoverCell.x && y == scene.hoverCell.y) col = hoverCol;
-				if (scene.fogOfWar && !vis.tileVisible[idx]) col = Color.get(0, 112, 112, 123);
+				var kind = profileToKind(terrain);
 				var px = cellPx(scene, x);
 				var py = cellPy(scene, y);
-				TileFill.fill(screen, px, py, BattleGrid.CELL, BattleGrid.CELL, groundId, col);
-				if (tileName != null) {
-					// Stamp the named elevation sprite on top of the base.
-					var sid = registry.get(tileName);
-					if (!sid.isNone()) screen.renderSprite(px, py, sid, 0);
+
+				// Bush is an overlay — render Grass underneath first.
+				if (kind == Bush) {
+					TerrainSprites.renderCellAt(screen, px, py, Grass,
+						neighborMask(grid, x, y, Grass));
 				}
-				if (terrain.hideFow) {
-					var name = ((x * 7 + y * 13) & 1) == 0 ? "COMBAT_TREE" : "COMBAT_TREE_ALT";
-					TerrainSprites.renderMetaAt(screen, px, py, name, treePalette);
+				TerrainSprites.renderCellAt(screen, px, py, kind,
+					neighborMask(grid, x, y, kind));
+
+				// Translucent overlay layer for movement/attack range, hover,
+				// preview, fog. Opaque sprites underneath stay legible.
+				var overlayCol:Int = 0;
+				if (scene.activeOverlay != null && scene.selectedUnit != null) {
+					var ov = scene.activeOverlay;
+					if      (ov.attackableFromHere[idx])                       overlayCol = redCol;
+					else if (ov.attackableFromMove[idx])                       overlayCol = orangeCol;
+					else if (ov.reachable[idx] && ov.attackRangeFromHere[idx]) overlayCol = bothCol;
+					else if (ov.attackRangeFromHere[idx])                      overlayCol = redCol;
+					else if (ov.reachable[idx])                                overlayCol = blueCol;
+					else if (ov.attackRangeAfterMove[idx])                     overlayCol = orangeCol;
+				}
+				if (x == previewDestX && y == previewDestY) overlayCol = previewCol;
+				if (x == scene.hoverCell.x && y == scene.hoverCell.y) overlayCol = hoverCol;
+				if (scene.fogOfWar && !vis.tileVisible[idx]) overlayCol = Color.get(0, 112, 112, 123);
+				if (overlayCol != 0) {
+					// Replace top-byte alpha with ~40% for translucent overlay.
+					var rgba = (overlayCol & 0x00FFFFFF) | 0x66000000;
+					screen.fillRect(px, py, BattleGrid.CELL, BattleGrid.CELL, rgba);
 				}
 			}
 		}
@@ -255,7 +245,6 @@ class BattleRenderer {
 		boundRegistry = registry;
 		cursorSelected = registry.get("CURSOR_SELECTED");
 		movementGrid = registry.get("MOVEMENT_GRID");
-		terrainBase = registry.get("TERRAIN_BASE_TL");
 		selectorL = registry.get("FRAME_MENU_SELECTOR_LEFT");
 		selectorR = registry.get("FRAME_MENU_SELECTOR_RIGHT");
 		selectorFill = registry.get("FRAME_MENU_SELECTOR_FILL");
@@ -540,5 +529,35 @@ class BattleRenderer {
 			case WaitInPlace:     "Wait";
 			case CancelPreview:   "Cancel";
 		};
+	}
+
+	/** Map the mechanical TerrainProfile to the rendered TerrainKind. */
+	static function profileToKind(p:TerrainProfile):TerrainKind {
+		return switch (p.name) {
+			case "Water", "River": WaterDeep;
+			case "Bridge":         Bridge;
+			case "Woods":          Bush;
+			case "Rough":          Cliff;
+			default:               Grass;  // Plain, Road, Shoal, etc.
+		};
+	}
+
+	/**
+	 * 4-bit cardinal-neighbor mask for 9-slice picking. Bits set when the
+	 * neighbor in that direction has the SAME TerrainKind as `kind`.
+	 * Off-map neighbors count as "same" so perimeter cells get center fill.
+	 */
+	static function neighborMask(grid:BattleGrid, x:Int, y:Int, kind:TerrainKind):Int {
+		var mask = 0;
+		if (sameKindAt(grid, x,     y - 1, kind)) mask |= 1;  // N
+		if (sameKindAt(grid, x + 1, y,     kind)) mask |= 2;  // E
+		if (sameKindAt(grid, x,     y + 1, kind)) mask |= 4;  // S
+		if (sameKindAt(grid, x - 1, y,     kind)) mask |= 8;  // W
+		return mask;
+	}
+
+	static inline function sameKindAt(grid:BattleGrid, cx:Int, cy:Int, kind:TerrainKind):Bool {
+		if (cx < 0 || cy < 0 || cx >= BattleGrid.W || cy >= BattleGrid.H) return true;
+		return profileToKind(grid.terrain[grid.cellIndex(cx, cy)]) == kind;
 	}
 }

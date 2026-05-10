@@ -7,7 +7,6 @@ import engine.gfx.Color;
 import engine.gfx.Font;
 import engine.gfx.SpriteRegistry;
 import engine.gfx.ttf.RuntimeFont;
-import engine.level.tile.Tile;
 import hxd.Window;
 import game.Scene;
 import game.SceneTransition;
@@ -42,8 +41,6 @@ class Game extends Engine {
 
 		updateDisplayScale();
 
-		Tile.init();
-
 		spriteRegistry = new SpriteRegistry();
 		AtlasLoader.loadManifest("atlases/ui.json",       spriteRegistry);
 		AtlasLoader.loadManifest("atlases/font.json",     spriteRegistry);
@@ -71,7 +68,6 @@ class Game extends Engine {
 		}
 
 		TerrainSprites.init(spriteRegistry);
-		Tile.grass.spriteId = TerrainSprites.TILE_GRASS;
 		Creatures.init();
 
 		scene = new BootScene();

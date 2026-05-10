@@ -10,7 +10,7 @@ import hxd.Pixels;
 
 class GpuRenderer {
 	static inline var ATLAS_SIZE = 1024;
-	static inline var MAX_SLOT_SIZE = 16;
+	static inline var MAX_SLOT_SIZE = 64;
 
 	var atlasPixels:Pixels;
 	var atlasTexture:Texture;
@@ -43,10 +43,14 @@ class GpuRenderer {
 		atlasPixels = Pixels.alloc(ATLAS_SIZE, ATLAS_SIZE, PixelFormat.RGBA);
 		atlasTexture = new Texture(ATLAS_SIZE, ATLAS_SIZE, [TextureFlags.Dynamic], h3d.mat.Texture.nativeFormat);
 		atlasTile = H2dTile.fromTexture(atlasTexture);
+		// Buckets stack vertically in the atlas; sizes must be selected smallest
+		// first so allocateSlot picks the tightest-fit bucket. Heights are powers
+		// of the slot size so each bucket fully tiles its strip.
 		atlasBuckets = [
-			new AtlasBucket(4, 0,    256, ATLAS_SIZE),
-			new AtlasBucket(8, 256,  768, ATLAS_SIZE),
-			new AtlasBucket(16, 768, 256, ATLAS_SIZE)
+			new AtlasBucket(4,  0,   256, ATLAS_SIZE),
+			new AtlasBucket(8,  256, 256, ATLAS_SIZE),
+			new AtlasBucket(16, 512, 256, ATLAS_SIZE),
+			new AtlasBucket(64, 768, 256, ATLAS_SIZE)
 		];
 
 		spriteCacheMap = new haxe.ds.IntMap<haxe.ds.IntMap<H2dTile>>();

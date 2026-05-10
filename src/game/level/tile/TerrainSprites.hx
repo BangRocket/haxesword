@@ -3,164 +3,102 @@ package game.level.tile;
 import engine.gfx.Screen;
 import engine.gfx.SpriteId;
 import engine.gfx.SpriteRegistry;
-import game.level.tile.TerrainMetaTile.TerrainMetaPart;
-import haxe.Json;
 
+/**
+ * Tiny Swords battle terrain renderer. 64x64 px cells.
+ *
+ * 9-slice variant selection is driven by a 4-bit cardinal-neighbor mask
+ * passed by the renderer:
+ *   bit 0 = north neighbor same kind
+ *   bit 1 = east  neighbor same kind
+ *   bit 2 = south neighbor same kind
+ *   bit 3 = west  neighbor same kind
+ *
+ * The 16 mask combinations collapse to 9 slice positions
+ * (TL T TR / L C R / BL B BR), with TL/TR/BL/BR for cells that have two
+ * adjacent edges, T/B/L/R for cells with one edge, and C for fully-enclosed
+ * fill cells.
+ */
 class TerrainSprites {
-	public static inline var WATER_VARIANT_COUNT = 2;
-	public static var partW(default, null):Int = 8;
-	public static var partH(default, null):Int = 8;
-	public static var tileW(default, null):Int = 16;
-	public static var tileH(default, null):Int = 16;
+	public static inline var tileW:Int = 64;
+	public static inline var tileH:Int = 64;
 
-	public static var TILE_GRASS:SpriteId = SpriteId.NONE;
-
-	static var WATER_CORNER_TL:SpriteId = SpriteId.NONE;
-	static var WATER_CORNER_TR:SpriteId = SpriteId.NONE;
-	static var WATER_CORNER_BL:SpriteId = SpriteId.NONE;
-	static var WATER_CORNER_BR:SpriteId = SpriteId.NONE;
-	static var WATER_EDGE_TOP:SpriteId = SpriteId.NONE;
-	static var WATER_EDGE_BOTTOM:SpriteId = SpriteId.NONE;
-	static var WATER_EDGE_LEFT:SpriteId = SpriteId.NONE;
-	static var WATER_EDGE_RIGHT:SpriteId = SpriteId.NONE;
-	static var waterVariants:Array<SpriteId> = [];
-
-	static var metatiles:Map<String, TerrainMetaTile> = new Map();
+	// Resolved sprite ids per kind. The 9 slots are TL / T / TR / L / C / R / BL / B / BR.
+	static var grass:Array<SpriteId>;
+	static var cliff:Array<SpriteId>;
+	static var waterDeep:SpriteId;
+	static var bridge:SpriteId;
+	static var bush:SpriteId;
 
 	public static function init(registry:SpriteRegistry):Void {
-		TILE_GRASS = registry.get("TILE_GRASS");
-
-		var baseInfo = registry.lookup(registry.get("TERRAIN_BASE_TL"));
-		partW = baseInfo.sheet.spriteW;
-		partH = baseInfo.sheet.spriteH;
-		tileW = partW * 2;
-		tileH = partH * 2;
-
-		WATER_CORNER_TL = registry.get("TERRAIN_WATER_CORNER_TL");
-		WATER_CORNER_TR = registry.get("TERRAIN_WATER_CORNER_TR");
-		WATER_CORNER_BL = registry.get("TERRAIN_WATER_CORNER_BL");
-		WATER_CORNER_BR = registry.get("TERRAIN_WATER_CORNER_BR");
-		WATER_EDGE_TOP = registry.get("TERRAIN_WATER_EDGE_TOP");
-		WATER_EDGE_BOTTOM = registry.get("TERRAIN_WATER_EDGE_BOTTOM");
-		WATER_EDGE_LEFT = registry.get("TERRAIN_WATER_EDGE_LEFT");
-		WATER_EDGE_RIGHT = registry.get("TERRAIN_WATER_EDGE_RIGHT");
-		waterVariants = [
-			registry.get("TILE_WATER_1"),
-			registry.get("TILE_WATER_2")
+		grass = [
+			registry.get("TS_GRASS_TL"), registry.get("TS_GRASS_T"),  registry.get("TS_GRASS_TR"),
+			registry.get("TS_GRASS_L"),  registry.get("TS_GRASS_C"),  registry.get("TS_GRASS_R"),
+			registry.get("TS_GRASS_BL"), registry.get("TS_GRASS_B"),  registry.get("TS_GRASS_BR"),
 		];
-		loadMetatiles(registry);
+		// Cliff is a vertical strip — only top/middle/bottom variants matter for now.
+		var cliffT = registry.get("TS_CLIFF_T");
+		var cliffM = registry.get("TS_CLIFF_M");
+		var cliffB = registry.get("TS_CLIFF_B");
+		cliff = [
+			cliffT, cliffT, cliffT,
+			cliffM, cliffM, cliffM,
+			cliffB, cliffB, cliffB,
+		];
+		waterDeep = registry.get("TS_WATER_DEEP");
+		bridge    = registry.get("TS_BRIDGE_H");
+		bush      = registry.get("TS_BUSH");
 	}
 
-	public static inline function waterVariant(index:Int):SpriteId {
-		return waterVariants[index];
+	/** Render a single 64x64 terrain cell at the given grid coordinates. */
+	public static function renderCell(screen:Screen, cellX:Int, cellY:Int,
+	                                  kind:TerrainKind, neighborMask:Int):Void {
+		var pxX = cellX * tileW;
+		var pxY = cellY * tileH;
+		var id = switch (kind) {
+			case Grass:     grass[sliceSlot(neighborMask)];
+			case Cliff:     cliff[sliceSlot(neighborMask)];
+			case WaterDeep: waterDeep;
+			case Bridge:    bridge;
+			case Bush:      bush;
+		};
+		screen.renderSprite(pxX, pxY, id);
 	}
 
-	public static function renderCell(screen:Screen, tileX:Int, tileY:Int, cellX:Int, cellY:Int,
-	                                  id:SpriteId, color:Int, flip:Int = 0):Void {
-		var info = screen.spriteRegistry.lookup(id);
-		var sw = info.sheet.spriteW;
-		var sh = info.sheet.spriteH;
-		screen.renderSpriteColored(tileX * tileW + cellX * sw, tileY * tileH + cellY * sh, id, color, flip);
+	/** Render a single 64x64 terrain cell at exact pixel coordinates. */
+	public static function renderCellAt(screen:Screen, pxX:Int, pxY:Int,
+	                                    kind:TerrainKind, neighborMask:Int):Void {
+		var id = switch (kind) {
+			case Grass:     grass[sliceSlot(neighborMask)];
+			case Cliff:     cliff[sliceSlot(neighborMask)];
+			case WaterDeep: waterDeep;
+			case Bridge:    bridge;
+			case Bush:      bush;
+		};
+		screen.renderSprite(pxX, pxY, id);
 	}
 
-	public static function cellsWide(screen:Screen, id:SpriteId):Int {
-		var sw = screen.spriteRegistry.lookup(id).sheet.spriteW;
-		return Std.int(tileW / sw);
-	}
-
-	public static function cellsHigh(screen:Screen, id:SpriteId):Int {
-		var sh = screen.spriteRegistry.lookup(id).sheet.spriteH;
-		return Std.int(tileH / sh);
-	}
-
-	public static function renderMeta(screen:Screen, tileX:Int, tileY:Int, name:String, palette:TerrainPalette):Void {
-		var m = metatiles.get(name);
-		if (m == null) throw 'Unknown terrain metatile: $name';
-		m.render(screen, tileX, tileY, palette);
-	}
-
-	public static function renderMetaAt(screen:Screen, pxX:Int, pxY:Int, name:String, palette:TerrainPalette):Void {
-		var m = metatiles.get(name);
-		if (m == null) throw 'Unknown terrain metatile: $name';
-		m.renderAt(screen, pxX, pxY, palette);
-	}
-
-	static function loadMetatiles(registry:SpriteRegistry):Void {
-		metatiles = new Map();
-		var raw = hxd.Res.load("atlases/terrain.json").toText();
-		var data:Dynamic = Json.parse(raw);
-		if (data.metatiles == null) return;
-		var defs:Dynamic = data.metatiles;
-		for (name in Reflect.fields(defs)) {
-			var def:Dynamic = Reflect.field(defs, name);
-			var partsData:Array<Dynamic> = def.parts;
-			var parts = [];
-			for (p in partsData) {
-				var id = registry.get(p.sprite);
-				var info = registry.lookup(id);
-				var px = p.cellX != null ? Std.int(p.cellX * info.sheet.spriteW) : Std.int(p.x);
-				var py = p.cellY != null ? Std.int(p.cellY * info.sheet.spriteH) : Std.int(p.y);
-				parts.push(new TerrainMetaPart(
-					id,
-					px,
-					py,
-					p.color != null ? p.color : "base",
-					p.flip != null ? p.flip : 0
-				));
-			}
-			metatiles.set(name, new TerrainMetaTile(name, parts));
-		}
-	}
-
-	public static inline function waterCell(left:Bool, right:Bool, up:Bool, down:Bool, variant:Int):SpriteId {
-		if (up) {
-			if (left) return WATER_CORNER_TL;
-			if (right) return WATER_CORNER_TR;
-			return WATER_EDGE_TOP;
-		}
-		if (down) {
-			if (left) return WATER_CORNER_BL;
-			if (right) return WATER_CORNER_BR;
-			return WATER_EDGE_BOTTOM;
-		}
-		if (left) return WATER_EDGE_LEFT;
-		if (right) return WATER_EDGE_RIGHT;
-		return waterVariant(variant);
-	}
-
-	public static inline function sandTopLeft(left:Bool, up:Bool):String {
-		return left ? (up ? "SAND_TL_CORNER" : "SAND_TL_EDGE_LEFT") : "SAND_TL_EDGE_TOP";
-	}
-
-	public static inline function sandTopRight(right:Bool, up:Bool):String {
-		return right ? (up ? "SAND_TR_CORNER" : "SAND_TR_EDGE_RIGHT") : "SAND_TR_EDGE_TOP";
-	}
-
-	public static inline function sandBottomLeft(left:Bool, down:Bool):String {
-		return left ? (down ? "SAND_BL_CORNER" : "SAND_BL_EDGE_LEFT") : "SAND_BL_EDGE_BOTTOM";
-	}
-
-	public static inline function sandBottomRight(right:Bool, down:Bool):String {
-		return right ? (down ? "SAND_BR_CORNER" : "SAND_BR_EDGE_RIGHT") : "SAND_BR_EDGE_BOTTOM";
-	}
-
-	public static inline function rockTopLeft(left:Bool, up:Bool):String {
-		return left ? (up ? "ROCK_TL_CORNER" : "ROCK_TL_EDGE_LEFT") : "ROCK_TL_EDGE_TOP";
-	}
-
-	public static inline function rockTopRight(right:Bool, up:Bool):String {
-		return right ? (up ? "ROCK_TR_CORNER" : "ROCK_TR_EDGE_RIGHT") : "ROCK_TR_EDGE_TOP";
-	}
-
-	public static inline function rockBottomLeft(left:Bool, down:Bool):String {
-		return left ? (down ? "ROCK_BL_CORNER" : "ROCK_BL_EDGE_LEFT") : "ROCK_BL_EDGE_BOTTOM";
-	}
-
-	public static inline function rockBottomRight(right:Bool, down:Bool):String {
-		return right ? (down ? "ROCK_BR_CORNER" : "ROCK_BR_EDGE_RIGHT") : "ROCK_BR_EDGE_BOTTOM";
-	}
-
-	public static inline function stairs(leadsUp:Bool):String {
-		return leadsUp ? "STAIRS_UP" : "STAIRS_DOWN";
+	/**
+	 * 16-combination → 9-slot selection. The mask convention is "1 means the
+	 * neighbor IS the same kind"; we look at which faces are EDGES (different
+	 * kind) to pick the slice with matching transparent edges.
+	 */
+	static inline function sliceSlot(mask:Int):Int {
+		var n = (mask & 1) == 0;   // north is different
+		var e = (mask & 2) == 0;   // east is different
+		var s = (mask & 4) == 0;   // south is different
+		var w = (mask & 8) == 0;   // west is different
+		// Corners: two adjacent edges different.
+		if (n && w) return 0;       // TL
+		if (n && e) return 2;       // TR
+		if (s && w) return 6;       // BL
+		if (s && e) return 8;       // BR
+		// Edges: one edge different.
+		if (n) return 1;            // T
+		if (s) return 7;            // B
+		if (w) return 3;            // L
+		if (e) return 5;            // R
+		// All neighbors match → center fill.
+		return 4;
 	}
 }
