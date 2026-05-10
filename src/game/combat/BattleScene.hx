@@ -3,7 +3,6 @@ package game.combat;
 import game.Layout;
 import game.combat.Army;
 import game.combat.CreatureStack;
-import game.exploration.Hero;
 import game.exploration.MapTile.TerrainType;
 
 /**
@@ -44,14 +43,6 @@ class BattleScene {
 	public var isAttackerAI:Bool = false;
 	public var isDefenderAI:Bool = true;
 
-	public var attackerHero:Hero;
-	public var defenderHero:Hero;
-	public var attackerMana:Int = 0;
-	public var defenderMana:Int = 0;
-	public var attackerCastThisRound:Bool = false;
-	public var defenderCastThisRound:Bool = false;
-	public var spellMode:Bool = false;
-
 	public var hoverCell:Cell = {x: -1, y: -1};
 	public var animTimer:Int = 0;
 	public var aiDelay:Int = 0;
@@ -77,11 +68,6 @@ class BattleScene {
 		terrainProfile = baseTerrainFor(req.terrain);
 		seedTerrain(req);
 		deploy(req);
-		attackerHero = req.attackerHero;
-		defenderHero = req.defenderHero;
-		attackerMana = attackerHero != null ? attackerHero.mana : 0;
-		defenderMana = defenderHero != null ? defenderHero.mana : 0;
-		Spells.init();
 		// Attacker always opens.
 		currentSide = Attacker;
 		phase = SideTurn(Attacker);
@@ -253,17 +239,13 @@ class BattleScene {
 	public static inline var HERO_STAT_PCT_PER_POINT = 5;
 
 	public function heroAtkMod(side:Side, unitType:TacticalUnitType):Int {
-		var hero = side == Attacker ? attackerHero : defenderHero;
-		if (hero == null) return 100;
-		var doctrineDelta = hero.doctrine != null ? hero.doctrine.atk(Doctrine.categoryOf(unitType)) : 0;
-		return 100 + hero.attack * HERO_STAT_PCT_PER_POINT + doctrineDelta;
+		// Stub: identity until Doctrine-as-Commander work resurrects modifiers.
+		return 100;
 	}
 
 	public function heroDefMod(side:Side, unitType:TacticalUnitType):Int {
-		var hero = side == Attacker ? attackerHero : defenderHero;
-		if (hero == null) return 100;
-		var doctrineDelta = hero.doctrine != null ? hero.doctrine.def(Doctrine.categoryOf(unitType)) : 0;
-		return 100 + hero.defense * HERO_STAT_PCT_PER_POINT + doctrineDelta;
+		// Stub: identity until Doctrine-as-Commander work resurrects modifiers.
+		return 100;
 	}
 	public inline function bothSidesAI():Bool return isAttackerAI && isDefenderAI;
 	public inline function isSpent(u:BattleUnit):Bool return spent.exists(u.id);
@@ -308,7 +290,6 @@ class BattleScene {
 
 	function flipSide():Void {
 		spent = new Map();
-		spellMode = false;
 		selectedUnit = null;
 		activeOverlay = null;
 		aiMovePreviewPath = null;
@@ -318,8 +299,6 @@ class BattleScene {
 		} else {
 			currentSide = Attacker;
 			roundNumber++;
-			attackerCastThisRound = false;
-			defenderCastThisRound = false;
 		}
 		// Defend stance survives the enemy's intervening turn but drops the
 		// moment the defender's own side is up to act again.
@@ -496,12 +475,6 @@ class BattleScene {
 	function handleSelectionClick(cx:Int, cy:Int):Void {
 		var t = grid.unitAt(cx, cy);
 
-		// Spell mode: any click on an enemy unit casts the active spell.
-		if (spellMode && t != null && t.side != currentSide && t.isAlive()) {
-			castMagicArrow(currentSide, t);
-			return;
-		}
-
 		if (selectedUnit != null && t == selectedUnit && t.isAlive() && !isSpent(t)) {
 			selectedUnit = null;
 			activeOverlay = null;
@@ -640,7 +613,6 @@ class BattleScene {
 				phase = SideTurn(currentSide);
 				actionMenu = [];
 			case SideTurn(side) if (!isAISide(side)):
-				if (spellMode) { spellMode = false; return; }
 				if (selectedUnit != null) {
 					selectedUnit = null;
 					activeOverlay = null;
@@ -665,41 +637,10 @@ class BattleScene {
 		}
 	}
 
-	/** Toggle spell-mode for the active human side. Next click selects target. */
-	public function toggleSpellMode():Void {
-		switch (phase) {
-			case SideTurn(side) if (!isAISide(side)):
-				if (!canCast(side)) return;
-				spellMode = !spellMode;
-			default:
-				spellMode = false;
-		}
-	}
-
-	public function canCast(side:Side):Bool {
-		var hero = side == Attacker ? attackerHero : defenderHero;
-		var mana = side == Attacker ? attackerMana : defenderMana;
-		var alreadyCast = side == Attacker ? attackerCastThisRound : defenderCastThisRound;
-		return hero != null && !alreadyCast && mana >= Spells.MAGIC_ARROW.manaCost;
-	}
-
-	function castMagicArrow(side:Side, target:BattleUnit):Void {
-		var hero = side == Attacker ? attackerHero : defenderHero;
-		if (hero == null) return;
-		var damage = hero.spellPower * Spells.MAGIC_ARROW.basePower;
-		target.applyHpDamage(damage);
-		if (!target.isAlive()) grid.removeUnit(target);
-
-		if (side == Attacker) {
-			attackerMana -= Spells.MAGIC_ARROW.manaCost;
-			attackerCastThisRound = true;
-		} else {
-			defenderMana -= Spells.MAGIC_ARROW.manaCost;
-			defenderCastThisRound = true;
-		}
-		spellMode = false;
-		lastResolutionLog = '${hero.name} casts Magic Arrow on ${target.tacticalName()} for ${damage}HP';
-	}
+	/** Spell-mode kept as a no-op for input-routing compatibility. Spells
+	    are out of scope post-Hero-removal; future Doctrine-as-Commander work
+	    may resurrect a different active-ability path. */
+	public function toggleSpellMode():Void {}
 
 	public function previewAction(cellX:Int, cellY:Int):Null<DamageForecast> {
 		switch (phase) {

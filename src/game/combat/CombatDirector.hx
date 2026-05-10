@@ -1,5 +1,7 @@
 package game.combat;
 
+#if false
+// Disabled in Task 1 (Hero refactor); deleted in Task 2.
 import game.combat.Side;
 import game.core.GameState;
 import game.core.Phase;
@@ -203,3 +205,5 @@ class CombatDirector {
 		return null;
 	}
 }
+#end
+

@@ -237,18 +237,6 @@ class BattleRenderer {
 	                                 px:Int, py:Int, pw:Int, heading:String):Void {
 		var T = ChromeText;
 		T.draw(heading, px + 4, py + 4, T.ORANGE_BRIGHT);
-		var hero = side == Attacker ? scene.attackerHero : scene.defenderHero;
-		var mana = side == Attacker ? scene.attackerMana : scene.defenderMana;
-		if (hero != null) {
-			T.draw(hero.name, px + 4, py + 16, T.BRIGHT);
-			T.draw('Army Atk ${hero.attack}', px + 4, py + 28, T.DIM);
-			Chrome.drawBar(screen, px + 4, py + 38, pw - 8, 3, hero.attack / 20.0, Chrome.BAR_ATTACK);
-			T.draw('Army Def ${hero.defense}', px + 4, py + 44, T.DIM);
-			Chrome.drawBar(screen, px + 4, py + 54, pw - 8, 3, hero.defense / 20.0, Chrome.BAR_DEFEND);
-			T.draw('Mana ${mana}/${hero.knowledge * 10}', px + 4, py + 60, T.DIM);
-			var manaPct = hero.knowledge > 0 ? mana / (hero.knowledge * 10.0) : 0;
-			Chrome.drawBar(screen, px + 4, py + 70, pw - 8, 3, manaPct, Chrome.BAR_MANA);
-		}
 
 		// On the active side's panel, show the selected-unit summary if any.
 		if (side == scene.currentSide && scene.selectedUnit != null) {

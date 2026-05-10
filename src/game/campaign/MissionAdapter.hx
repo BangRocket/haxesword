@@ -41,7 +41,6 @@ class MissionAdapter {
 			new Army(attackerStacks),
 			new Army(defenderStacks),
 			state.legacyTerrain,
-			null, null,
 			false, false, false
 		);
 
