@@ -6,6 +6,8 @@ haxecraft
 libhl.dylib
 out/
 *.hdll
+res/.tmp/
+tools/*/build/
 
 # macOS
 .DS_Store
