@@ -43,6 +43,7 @@ This spec covers the architectural pivot only. The combat model itself (already 
 | 8 | Keep generic primitives, repurpose AdventureMap/Renderer, delete strategic systems |
 | 9 | MVP order: A — single boot-direct mission, then B — 2-node campaign |
 | 10 | Transition strategy: strangler fig (build new alongside, cut as new replaces old) |
+| 11 | Phase 1 ships against the existing fixed-size `BattleGrid` (24×16) and existing random terrain seeding. Variable map size, pre-authored terrain, and per-unit placement land in Phase 1.5 (between MVP A and the campaign map). |
 
 ## Architecture
 
@@ -94,9 +95,10 @@ class MissionDef {
   public var id:String;
   public var displayName:String;
   public var briefing:String;
-  public var mapWidth:Int;                       // cells
-  public var mapHeight:Int;
-  public var terrain:Array<Array<TerrainKind>>;  // [y][x]
+  public var mapWidth:Int;                       // cells (Phase 1.5+)
+  public var mapHeight:Int;                      // cells (Phase 1.5+)
+  public var terrain:Array<Array<TerrainKind>>;  // [y][x]; Phase 1.5+
+  public var legacyTerrain:TerrainType;          // Phase 1: single-bucket fallback consumed by BattleScene.baseTerrainFor
   public var sides:Array<SideDef>;               // 0 = player, 1+ = AI
   public var victory:VictoryCondition;
   public var economy:Null<EconomyConfig>;        // null = predeployed
@@ -107,6 +109,15 @@ class MissionDef {
 `SideDef` carries pre-placed units (each with type, x, y, hp, ammo, provisions), and (economy-only) starting funds plus owned property tiles.
 
 `MissionDef.build()` returns a fresh `MissionState` (mutable battle-time data). The router invokes `MissionDef → CombatRequest → BattleScene`. `MissionState` lives at the boundary; battle code interacts with it via the existing `BattleGrid` / `BattleUnit` types.
+
+### Phase staging
+
+The full type above is the eventual shape. Phase 1 honors a subset; Phase 1.5 honors the rest:
+
+- **Phase 1 (MVP A) honors:** `id`, `displayName`, `briefing`, `sides[].id`, `sides[].isAi`, `sides[].units[].unitType` (used to derive a `Creature` via the inverse of `TacticalUnitMapping`), `sides[].units[]` count (each `UnitPlacement` becomes one `CreatureStack`; the stack's `count` is read from a new `UnitPlacement.count` field with a sensible default), `victory`, `aiHint`, `legacyTerrain`. Position fields (`x`, `y`), `hp`, `ammo`, `provisions`, `mapWidth`, `mapHeight`, and the rich `terrain` grid are **carried in the type but ignored at the adapter boundary** — the adapter emits an `Army` of `CreatureStack`s and lets the existing `BattleScene` deploy them along its standard columns and seed terrain randomly.
+- **Phase 1.5 honors the rest:** `BattleScene` gains a pre-placement path (skip `seedTerrain` if mission terrain provided; skip `deploy` if pre-placed units provided). `BattleGrid` becomes variable-sized. `mapWidth`/`mapHeight` and per-unit `x`/`y`/`hp`/`ammo`/`provisions` start affecting the actual battle.
+
+Mission01's authored data should populate the full set from day one (it's just data); Phase 1's adapter ignores the position/HP/ammo fields without complaint, so Mission01's authoring stays forward-compatible with Phase 1.5.
 
 ### Predeployed vs economy
 
@@ -217,44 +228,58 @@ class CampaignState {  // mutable, persisted (Phase 5)
 
 ## Rollout Phases
 
-### Phase 1 — MVP A: one boot-direct mission
+### Phase 1 — MVP A: one boot-direct mission (slim)
 
-Goal: launch app → land in a hand-authored battle → play it → see win/lose screen → quit.
+Goal: launch app → land in a battle authored as `Mission01` → play it → see win/lose screen → quit. Phase 1 ships against the **existing** `BattleGrid` (fixed 24×16) and the **existing** random terrain seeding. Mission01's data may include rich placements/terrain, but Phase 1's adapter ignores them; the existing `deploy()` and `seedTerrain()` paths stay intact.
 
 1. Add `Scene` interface and `SceneTransition` enum.
 2. Replace `Game.hx` with thin router; minimal `BootScene` and `ResultScreen`.
-3. Add `MissionDef` family + `Mission01.hx` (small predeployed map: ~12×8, two `LightInfantry` and one `Cavalry` per side, win = `Rout`).
-4. `MissionDef → CombatRequest` adapter so existing `BattleScene` runs unchanged.
-5. Delete the §Code Disposition list, in passes — first the dead-weight (`Mine`, `Town`, `WanderingStack`, `Hero`, `LevelUpScreen`, `StrategyAI`, `ResourcePile`, `Faction`, `DwellingState`, `StairLink`, `HeroMovementController`, `DemoWorldBuilder`, `AdventureInputController`), then `TurnManager`. `AdventureMap`/`AdventureRenderer`/`World` stay until Phase 2 cannibalizes them.
-6. Move `Pathfinder`, `MapTile`, `MapObject` to `src/game/util/`.
-7. Verify existing tactical/scene tests still pass; add a `MissionDef.build()` round-trip test.
+3. Add `MissionDef` family + `Mission01.hx`. Author the data with the full eventual schema (positions, HP, ammo, terrain grid) — Phase 1 ignores those fields without complaint.
+4. `MissionDef → CombatRequest` adapter that emits an `Army` of `CreatureStack`s (one stack per `UnitPlacement`, creature derived via inverse of `TacticalUnitMapping`, count from `UnitPlacement.count` with a default). Existing `BattleScene` runs unchanged.
+5. Defer all of §Code Disposition's deletions to Phase 2 unless a deletion is required to make the build clean. The slim `Game.hx` should stop importing the dead-weight; the files themselves stay.
+6. Defer the `Pathfinder` / `MapTile` / `MapObject` move to `src/game/util/` until Phase 2's deletions clear the dead-weight callers.
+7. Verify existing tactical/scene tests still pass; add `MissionDef` validation tests + a `MissionAdapter` shape test.
 
-**Exit criterion:** launch → fight → win → see win screen → quit. No campaign map, no menu.
+**Exit criterion:** launch → fight → win → see win screen → any key → quit. No campaign map, no menu. No combat-engine surgery.
+
+### Phase 1.5 — Custom map authoring
+
+Goal: missions actually drive the battle's dimensions, terrain, and unit placement. Lands before Phase 2 because the campaign map is uninteresting if every battle is the same 24×16 random scatter.
+
+1. Make `BattleGrid.W` / `BattleGrid.H` instance fields, not compile-time inlines. Update every callsite that reads them.
+2. Add a pre-placement path to `BattleScene`: if the `CombatRequest` (or a parallel `MissionState` reference) carries pre-placed unit data, skip `deploy()`'s Army-based path. If it carries terrain, skip `seedTerrain()`'s random scatter and copy mission terrain into `grid.terrain`.
+3. Update `MissionAdapter` to populate the pre-placement path when `MissionDef.mapWidth/mapHeight` and `sides[].units[].x/y` are present.
+4. Update `Mission01` (already authored with the rich data) so it actually plays at its 12×8 predeployed shape.
+5. Verify combat tests still pass at variable grid sizes (`TacticalDamageModelTest` and `SceneTargetingTest` should be agnostic; if they aren't, fix them).
+
+**Exit criterion:** Mission01 plays at its authored 12×8 layout with the authored terrain and unit placements. AI behavior unchanged.
 
 ### Phase 2 — MVP B: campaign-map shell + 2 nodes
 
-8. Add `MainMenuScene`, `CampaignMapScene`, `CampaignDef`/`Node`/`State`.
-9. Cannibalize `AdventureRenderer` into `CampaignRenderer`; strip hero/stacks/mines drawing; keep tile + minimap render paths.
-10. Author `Mission02` and a 2-node linear campaign (`Mission01 → Mission02`).
-11. Implement node-completion → unlock flow.
-12. Fully delete `AdventureMap`, `AdventureRenderer`, `World`. Stub `SaveLoad` for in-memory campaign state.
+8. Delete the dead-weight from §Code Disposition (now safe — slim `Game.hx` no longer references them; Phase 1.5 didn't add new dependencies on them).
+9. Move `Pathfinder` / `MapTile` / `MapObject` to `src/game/util/`, updating the surviving importers.
+10. Add `MainMenuScene`, `CampaignMapScene`, `CampaignDef`/`Node`/`State`.
+11. Cannibalize `AdventureRenderer` into `CampaignRenderer`; strip hero/stacks/mines drawing; keep tile + minimap render paths.
+12. Author `Mission02` and a 2-node linear campaign (`Mission01 → Mission02`).
+13. Implement node-completion → unlock flow.
+14. Fully delete `AdventureMap`, `AdventureRenderer`, `World`. Stub `SaveLoad` for in-memory campaign state.
 
 **Exit criterion:** main menu → campaign map → pick mission → battle → win → return to map with next mission unlocked → pick → battle → win → end.
 
 ### Phase 3 — Branching + 3rd mission
 
-13. Add `blockedBy` plumbing.
-14. Author a third mission as a branch off Mission02.
-15. UI affordance for "this choice excludes the other path."
+15. Add `blockedBy` plumbing.
+16. Author a third mission as a branch off Mission02.
+17. UI affordance for "this choice excludes the other path."
 
 ### Phase 4 — First economy mission
 
-16. Build the economy module: factories, capture, per-turn funds, AI build priorities.
-17. Author `Mission04` as the first economy mission to drive the requirements.
+18. Build the economy module: factories, capture, per-turn funds, AI build priorities.
+19. Author `Mission04` as the first economy mission to drive the requirements.
 
 ### Phase 5 — Persistence
 
-18. Real `SaveLoad`: serialize `CampaignState` to disk, autosave on node completion, manual save slots.
+20. Real `SaveLoad`: serialize `CampaignState` to disk, autosave on node completion, manual save slots.
 
 ### Phase 6 — Polish
 
