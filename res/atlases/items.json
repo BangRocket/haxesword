@@ -1,0 +1,29 @@
+{
+  "atlases": [
+    {
+      "name": "items",
+      "image": "sprites/sprites_items.png",
+      "sheets": [
+        { "name": "items_8",  "x": 0, "y": 0, "spriteW": 8,  "spriteH": 8,  "cols": 32, "rows": 32 },
+        { "name": "items_16", "x": 0, "y": 0, "spriteW": 16, "spriteH": 16, "cols": 16, "rows": 16 }
+      ]
+    }
+  ],
+  "sprites": {
+    "RES_GOLD_SM":    { "sheet": "items_8", "col": 0, "row": 0 },
+    "RES_WOOD_SM":    { "sheet": "items_8", "col": 1, "row": 0 },
+    "RES_ORE_SM":     { "sheet": "items_8", "col": 2, "row": 0 },
+    "RES_CRYSTAL_SM": { "sheet": "items_8", "col": 3, "row": 0 },
+    "RES_GEMS_SM":    { "sheet": "items_8", "col": 4, "row": 0 },
+    "RES_SULFUR_SM":  { "sheet": "items_8", "col": 5, "row": 0 },
+    "RES_MERCURY_SM": { "sheet": "items_8", "col": 6, "row": 0 },
+
+    "RES_WOOD":    { "sheet": "items_16", "col": 0, "row": 1 },
+    "RES_ORE":     { "sheet": "items_16", "col": 1, "row": 1 },
+    "RES_GOLD":    { "sheet": "items_16", "col": 2, "row": 1 },
+    "RES_CRYSTAL": { "sheet": "items_16", "col": 3, "row": 1 },
+    "RES_MERCURY": { "sheet": "items_16", "col": 4, "row": 1 },
+    "RES_SULFUR":  { "sheet": "items_16", "col": 5, "row": 1 },
+    "RES_GEMS":    { "sheet": "items_16", "col": 6, "row": 1 }
+  }
+}

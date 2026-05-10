@@ -1,6 +1,7 @@
 package game.exploration;
 
 import game.combat.Army;
+import game.combat.Doctrine;
 import game.exploration.Pathfinder.PathStep;
 import game.level.tile.TerrainSprites;
 
@@ -33,6 +34,10 @@ class Hero extends MapObject {
 	// Future systems — stub fields until later phases land.
 	public var artifacts:Array<Int> = [];
 	public var spells:Array<Int> = [];
+
+	// Tactical-combat archetype: passive per-category atk/def modifiers.
+	// Null means "no doctrine" (everything baseline).
+	public var doctrine:Doctrine = null;
 
 	// Animation state. Cosmetic interpolation is driven by
 	// HeroMovementController; rendering reads pixelX()/pixelY().

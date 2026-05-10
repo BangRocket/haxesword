@@ -1,5 +1,6 @@
 package engine;
 
+import engine.gfx.ChromeText;
 import engine.gfx.Color;
 import engine.gfx.Font;
 import engine.gfx.GpuRenderer;
@@ -33,6 +34,8 @@ class Engine extends hxd.App {
 		lightScreen = new Screen(w, h);
 		gpuRenderer = new GpuRenderer(w, h, s2d);
 		screen.gpu = gpuRenderer;
+		// HUD chrome text layer (TTF). Sits on top of the sprite layers.
+		ChromeText.init(s2d);
 	}
 
 	override function update(dt:Float) {
@@ -60,6 +63,7 @@ class Engine extends hxd.App {
 		var sx = w / WIDTH;
 		var sy = h / HEIGHT;
 		gpuRenderer.setScale(sx, sy);
+		ChromeText.setScale(sx, sy);
 		displayOffsetX = 0;
 		displayOffsetY = 0;
 		SCALE = sx < sy ? sx : sy;

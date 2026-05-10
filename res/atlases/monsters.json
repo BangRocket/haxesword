@@ -1,0 +1,14 @@
+{
+  "atlases": [
+    {
+      "name": "monsters",
+      "image": "sprites/sprites_monsters.png",
+      "sheets": [
+        { "name": "monsters_8",  "x": 0, "y": 0, "spriteW": 8,  "spriteH": 8,  "cols": 32, "rows": 32 },
+        { "name": "monsters_16", "x": 0, "y": 0, "spriteW": 16, "spriteH": 16, "cols": 16, "rows": 16 }
+      ]
+    }
+  ],
+  "sprites": {
+  }
+}

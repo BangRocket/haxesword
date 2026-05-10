@@ -23,7 +23,7 @@ class SaveLoad {
 		#if sys
 		var snap = {
 			gameState:      g.gameState,
-			battle:         g.battle,
+			battle:         g.combatDirector.battle,
 			activeMapIndex: g.activeMapIndex,
 			heroId:         g.hero.name,
 		};
@@ -49,7 +49,7 @@ class SaveLoad {
 			var s = sys.io.File.getContent(SLOT1);
 			var snap:Dynamic = Unserializer.run(s);
 			g.gameState      = snap.gameState;
-			g.battle         = snap.battle;
+			g.combatDirector.battle = snap.battle;
 			g.activeMapIndex = snap.activeMapIndex;
 
 			// Re-find the active human hero by name and rebuild movers.

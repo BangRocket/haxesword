@@ -49,8 +49,7 @@ class DebugMenu extends Menu {
 	}
 
 	public function closeMenu():Void {
-		var g:game.Game = cast engine;
-		g.setMenu(null);
+		if (closeCallback != null) closeCallback();
 	}
 
 	public function listRowY0():Int return 32;

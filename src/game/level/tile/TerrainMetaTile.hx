@@ -29,10 +29,16 @@ class TerrainMetaTile {
 	}
 
 	public function render(screen:Screen, tileX:Int, tileY:Int, palette:TerrainPalette):Void {
-		var ox = tileX * TerrainSprites.tileW;
-		var oy = tileY * TerrainSprites.tileH;
+		renderAt(screen, tileX * TerrainSprites.tileW, tileY * TerrainSprites.tileH, palette);
+	}
+
+	/**
+	 * Render the metatile at an arbitrary pixel anchor (for non-tile-grid
+	 * callers like the battle scene, whose ORIGIN_X/Y aren't tile-aligned).
+	 */
+	public function renderAt(screen:Screen, pxX:Int, pxY:Int, palette:TerrainPalette):Void {
 		for (part in parts) {
-			screen.renderSpriteColored(ox + part.x, oy + part.y, part.id, palette.color(part.colorSlot), part.flip);
+			screen.renderSpriteColored(pxX + part.x, pxY + part.y, part.id, palette.color(part.colorSlot), part.flip);
 		}
 	}
 }

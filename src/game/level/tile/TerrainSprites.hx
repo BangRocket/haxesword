@@ -45,8 +45,8 @@ class TerrainSprites {
 		WATER_EDGE_LEFT = registry.get("TERRAIN_WATER_EDGE_LEFT");
 		WATER_EDGE_RIGHT = registry.get("TERRAIN_WATER_EDGE_RIGHT");
 		waterVariants = [
-			registry.get("WATER_TILE_1"),
-			registry.get("WATER_TILE_2")
+			registry.get("TILE_WATER_1"),
+			registry.get("TILE_WATER_2")
 		];
 		loadMetatiles(registry);
 	}
@@ -77,6 +77,12 @@ class TerrainSprites {
 		var m = metatiles.get(name);
 		if (m == null) throw 'Unknown terrain metatile: $name';
 		m.render(screen, tileX, tileY, palette);
+	}
+
+	public static function renderMetaAt(screen:Screen, pxX:Int, pxY:Int, name:String, palette:TerrainPalette):Void {
+		var m = metatiles.get(name);
+		if (m == null) throw 'Unknown terrain metatile: $name';
+		m.renderAt(screen, pxX, pxY, palette);
 	}
 
 	static function loadMetatiles(registry:SpriteRegistry):Void {

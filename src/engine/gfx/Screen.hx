@@ -53,6 +53,10 @@ class Screen {
 		}
 	}
 
+	public function fillRect(x:Int, y:Int, w:Int, h:Int, rgba:Int):Void {
+		if (gpu != null) gpu.fillRect(x, y, w, h, rgba);
+	}
+
 	public function clear(color:Int) {
 		var rgba = color == 0 ? 0xFF000000 : color;
 		var n = pixels.length;
