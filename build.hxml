@@ -8,5 +8,7 @@
 -main game.Game
 -hl haxecraft.hl
 -D resourcesPath=res
+-D windowSize=1440x960
+-D windowTitle=Haxecraft
 -dce full
 -D analyzer-optimize
