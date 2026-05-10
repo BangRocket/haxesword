@@ -11,6 +11,7 @@ class LevelUpScreen extends DebugMenu {
 	var hero:Hero;
 	var optionA:Int;
 	var optionB:Int;
+	public var onResolved:Void->Void = null;
 
 	public function new(hero:Hero) {
 		super('${hero.name} reached level ${hero.level}!');
@@ -32,9 +33,8 @@ class LevelUpScreen extends DebugMenu {
 			case 2: hero.spellPower++;
 			case 3: hero.knowledge++;
 		}
-		var g:game.Game = cast engine;
-		g.setMenu(null);
-		g.onLevelUpResolved();
+		closeMenu();
+		if (onResolved != null) onResolved();
 	}
 
 	static function statName(i:Int):String {
