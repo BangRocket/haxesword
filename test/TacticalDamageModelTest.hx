@@ -22,6 +22,17 @@ class TacticalDamageModelTest {
 		testCavalryShowsMoveAndAttackArea();
 		testCatapultDoesNotShowMoveAndAttackArea();
 		testDirectSurvivorCanCounter();
+		testDefendingStanceReducesDamage();
+		testWoodsTerrainOutscoresPlainOnDefenderTile();
+		testTreadsCostDoubleInWoods();
+		testTiresCannotEnterMountain();
+		testFootCanCrossMountainAtDoubleCost();
+		testHeroAttackModBoostsDamage();
+		testHeroDefenseModReducesDamage();
+		testMountainBlocksIndirectLineOfSight();
+		testStackSurvivorScalesWithHp();
+		testAlliesAllowTransitButNotLanding();
+		testSnowSlowsTreadsOnPlain();
 		trace("TacticalDamageModelTest: PASS");
 	}
 
@@ -115,8 +126,8 @@ class TacticalDamageModelTest {
 
 	static function testCatapultCanAttackTargetAtRangeThreeFromCurrentTile():Void {
 		var grid = new BattleGrid();
-		var archerCreature = new Creature(2, "Archer", 6, 3, 2, 3, 10, 4, true, 12, false, 2);
-		var targetCreature = new Creature(3, "Goblin", 4, 2, 1, 2, 5, 5, false, 0, false, 1);
+		var archerCreature = new Creature(2, "Archer", 10, false, 2);
+		var targetCreature = new Creature(3, "Goblin", 5, false, 1);
 		var catapult = new BattleUnit(1, archerCreature, Side.Attacker, 1, 2, 2, 0);
 		var target = new BattleUnit(2, targetCreature, Side.Defender, 1, 5, 2, 1);
 		grid.placeUnit(catapult);
@@ -129,7 +140,7 @@ class TacticalDamageModelTest {
 
 	static function testCatapultShowsEmptyRangeCellsFromCurrentTile():Void {
 		var grid = new BattleGrid();
-		var archerCreature = new Creature(2, "Archer", 6, 3, 2, 3, 10, 4, true, 12, false, 2);
+		var archerCreature = new Creature(2, "Archer", 10, false, 2);
 		var catapult = new BattleUnit(1, archerCreature, Side.Attacker, 1, 2, 2, 0);
 		grid.placeUnit(catapult);
 
@@ -140,7 +151,7 @@ class TacticalDamageModelTest {
 
 	static function testCavalryShowsMoveAndAttackArea():Void {
 		var grid = new BattleGrid();
-		var swordsmanCreature = new Creature(5, "Swordsman", 10, 10, 6, 9, 35, 5, false, 0, false, 3);
+		var swordsmanCreature = new Creature(5, "Swordsman", 35, false, 3);
 		var cavalry = new BattleUnit(1, swordsmanCreature, Side.Attacker, 1, 2, 2, 0);
 		grid.placeUnit(cavalry);
 
@@ -152,12 +163,171 @@ class TacticalDamageModelTest {
 
 	static function testCatapultDoesNotShowMoveAndAttackArea():Void {
 		var grid = new BattleGrid();
-		var archerCreature = new Creature(2, "Archer", 6, 3, 2, 3, 10, 4, true, 12, false, 2);
+		var archerCreature = new Creature(2, "Archer", 10, false, 2);
 		var catapult = new BattleUnit(1, archerCreature, Side.Attacker, 1, 2, 2, 0);
 		grid.placeUnit(catapult);
 
 		var overlay = CellOverlay.compute(catapult, grid);
 		assertFalse(overlay.attackRangeAfterMove[grid.cellIndex(8, 2)], "Catapult should not show move-and-attack area");
+	}
+
+	static function testTreadsCostDoubleInWoods():Void {
+		var grid = new BattleGrid();
+		var swordsman = new Creature(5, "Swordsman", 35, false, 3);
+		var cavalry = new BattleUnit(1, swordsman, Side.Attacker, 1, 5, 5, 0);
+		grid.placeUnit(cavalry);
+		grid.setTerrain(5, 4, TerrainProfile.woods());
+
+		var overlay = CellOverlay.compute(cavalry, grid);
+		assertEq(2, overlay.moveCost[grid.cellIndex(5, 4)], "Treads pay 2 movement to enter woods");
+	}
+
+	static function testTiresCannotEnterMountain():Void {
+		var grid = new BattleGrid();
+		var wolf = new Creature(4, "Wolf", 20, false, 2);
+		var scout = new BattleUnit(1, wolf, Side.Attacker, 1, 5, 5, 0);
+		grid.placeUnit(scout);
+		grid.setTerrain(6, 5, TerrainProfile.mountain());
+
+		var overlay = CellOverlay.compute(scout, grid);
+		assertFalse(overlay.reachable[grid.cellIndex(6, 5)], "Tires cannot enter mountain tiles");
+	}
+
+	static function testFootCanCrossMountainAtDoubleCost():Void {
+		var grid = new BattleGrid();
+		var pikeman = new Creature(1, "Pikeman", 10, false, 1);
+		var infantry = new BattleUnit(1, pikeman, Side.Attacker, 1, 5, 5, 0);
+		grid.placeUnit(infantry);
+		grid.setTerrain(6, 5, TerrainProfile.mountain());
+
+		var overlay = CellOverlay.compute(infantry, grid);
+		assertTrue(overlay.reachable[grid.cellIndex(6, 5)], "Foot can step onto a mountain");
+		assertEq(2, overlay.moveCost[grid.cellIndex(6, 5)], "Foot pays 2 movement to enter mountain");
+	}
+
+	static function testStackSurvivorScalesWithHp():Void {
+		var pikeman = new Creature(1, "Pikeman", 10, false, 1);
+		var unit = new BattleUnit(1, pikeman, Side.Attacker, 8, 0, 0, 0);
+		unit.applyHpDamage(70); // 100 -> 30
+		assertEq(3, unit.survivorCount(), "stack of 8 at 30HP returns 3 survivors");
+		unit.applyHpDamage(29); // 30 -> 1
+		assertEq(1, unit.survivorCount(), "stack of 8 at 1HP still has 1 survivor");
+		unit.applyHpDamage(1);  // 1 -> 0
+		assertEq(0, unit.survivorCount(), "dead stack returns 0");
+	}
+
+	static function testAlliesAllowTransitButNotLanding():Void {
+		var grid = new BattleGrid();
+		var swordsman = new Creature(5, "Swordsman", 35, false, 3);
+		var ally = new BattleUnit(1, swordsman, Side.Attacker, 1, 5, 5, 0);
+		var moving = new BattleUnit(2, swordsman, Side.Attacker, 1, 4, 5, 0);
+		grid.placeUnit(ally);
+		grid.placeUnit(moving);
+
+		var overlay = CellOverlay.compute(moving, grid);
+		assertFalse(overlay.reachable[grid.cellIndex(5, 5)], "cannot land on an allied tile");
+		// (6,5) is reachable only if we transit through (5,5) where the ally stands.
+		assertTrue(overlay.reachable[grid.cellIndex(6, 5)], "can pass through allied unit to land beyond");
+	}
+
+	static function testSnowSlowsTreadsOnPlain():Void {
+		var grid = new BattleGrid();
+		grid.weather = Snow;
+		var swordsman = new Creature(5, "Swordsman", 35, false, 3);
+		var cavalry = new BattleUnit(1, swordsman, Side.Attacker, 1, 5, 5, 0);
+		grid.placeUnit(cavalry);
+
+		var overlay = CellOverlay.compute(cavalry, grid);
+		assertEq(2, overlay.moveCost[grid.cellIndex(5, 4)], "snow doubles treads cost on plain (1+1=2)");
+	}
+
+	static function testMountainBlocksIndirectLineOfSight():Void {
+		var grid = new BattleGrid();
+		var archer = new Creature(2, "Archer", 10, false, 2);
+		var goblin = new Creature(3, "Goblin", 5, false, 1);
+		var catapult = new BattleUnit(1, archer, Side.Attacker, 1, 2, 2, 0);
+		var target = new BattleUnit(2, goblin, Side.Defender, 1, 5, 2, 1);
+		grid.placeUnit(catapult);
+		grid.placeUnit(target);
+		// Plant a mountain on the straight line between (2,2) and (5,2).
+		grid.setTerrain(3, 2, TerrainProfile.mountain());
+
+		var overlay = CellOverlay.compute(catapult, grid);
+		assertFalse(overlay.attackableFromHere[grid.cellIndex(5, 2)],
+			"Catapult should not be able to fire through a mountain");
+	}
+
+	static function testHeroAttackModBoostsDamage():Void {
+		var damage = TacticalDamageModel.calculateDamage({
+			attackerType: TacticalUnitType.Cavalry,
+			attackerHp: 100,
+			attackerAmmo: 9,
+			defenderType: TacticalUnitType.LightInfantry,
+			defenderHp: 100,
+			terrain: TerrainProfile.road(),
+			luck: 0,
+			attackerAtkMod: 120
+		});
+		assertEq(90, damage, "Cavalry vs LightInfantry baseline 75 scales to 90 at +20% atk");
+	}
+
+	static function testHeroDefenseModReducesDamage():Void {
+		var damage = TacticalDamageModel.calculateDamage({
+			attackerType: TacticalUnitType.Cavalry,
+			attackerHp: 100,
+			attackerAmmo: 9,
+			defenderType: TacticalUnitType.LightInfantry,
+			defenderHp: 100,
+			terrain: TerrainProfile.road(),
+			luck: 0,
+			defenderDefMod: 125
+		});
+		assertEq(60, damage, "75 raw / 1.25 def-mod = 60");
+	}
+
+	static function testWoodsTerrainOutscoresPlainOnDefenderTile():Void {
+		var onPlain = TacticalDamageModel.calculateDamage({
+			attackerType: TacticalUnitType.Cavalry,
+			attackerHp: 100,
+			attackerAmmo: 9,
+			defenderType: TacticalUnitType.LightInfantry,
+			defenderHp: 100,
+			terrain: TerrainProfile.plain(),
+			luck: 0
+		});
+		var inWoods = TacticalDamageModel.calculateDamage({
+			attackerType: TacticalUnitType.Cavalry,
+			attackerHp: 100,
+			attackerAmmo: 9,
+			defenderType: TacticalUnitType.LightInfantry,
+			defenderHp: 100,
+			terrain: TerrainProfile.woods(),
+			luck: 0
+		});
+		assertEq(onPlain - 10, inWoods, "woods (cover 2) shaves 10 more damage than plain (cover 1) at 10 visual HP");
+	}
+
+	static function testDefendingStanceReducesDamage():Void {
+		var baseline = TacticalDamageModel.calculateDamage({
+			attackerType: TacticalUnitType.Cavalry,
+			attackerHp: 100,
+			attackerAmmo: 9,
+			defenderType: TacticalUnitType.LightInfantry,
+			defenderHp: 100,
+			terrain: TerrainProfile.road(),
+			luck: 0
+		});
+		var defended = TacticalDamageModel.calculateDamage({
+			attackerType: TacticalUnitType.Cavalry,
+			attackerHp: 100,
+			attackerAmmo: 9,
+			defenderType: TacticalUnitType.LightInfantry,
+			defenderHp: 100,
+			terrain: TerrainProfile.road(),
+			luck: 0,
+			defenderDefending: true
+		});
+		assertEq(baseline - 10, defended, "defending grants +1 cover (10 dmg less at 10 visual HP)");
 	}
 
 	static function testDirectSurvivorCanCounter():Void {
