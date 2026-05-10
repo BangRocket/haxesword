@@ -94,8 +94,9 @@ class BattleRenderer {
 				var px = cellPx(scene, x);
 				var py = cellPy(scene, y);
 
-				// Bush is an overlay — render Grass underneath first.
-				if (kind == Bush) {
+				// Bush and Bridge sprites have transparent regions; render Grass
+				// underneath them so the cell isn't see-through to the void.
+				if (kind == Bush || kind == Bridge) {
 					TerrainSprites.renderCellAt(screen, px, py, Grass,
 						neighborMask(grid, x, y, Grass));
 				}
@@ -118,8 +119,8 @@ class BattleRenderer {
 				if (x == scene.hoverCell.x && y == scene.hoverCell.y) overlayCol = hoverCol;
 				if (scene.fogOfWar && !vis.tileVisible[idx]) overlayCol = Color.get(0, 112, 112, 123);
 				if (overlayCol != 0) {
-					// Replace top-byte alpha with ~40% for translucent overlay.
-					var rgba = (overlayCol & 0x00FFFFFF) | 0x66000000;
+					// Replace top-byte alpha with ~67% for translucent overlay.
+					var rgba = (overlayCol & 0x00FFFFFF) | 0xAA000000;
 					screen.fillRect(px, py, BattleGrid.CELL, BattleGrid.CELL, rgba);
 				}
 			}
