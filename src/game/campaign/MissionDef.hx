@@ -43,7 +43,9 @@ class MissionDef {
 		for (s in sides) {
 			var unitsCopy:Array<UnitPlacement> = [];
 			for (u in s.units) unitsCopy.push(new UnitPlacement(u.unitType, u.x, u.y, u.hp, u.ammo, u.provisions, u.count));
-			sidesCopy.push(new SideDef(s.id, s.displayName, s.isAi, unitsCopy, s.startingFunds, s.ownedTiles.copy()));
+			var tilesCopy:Array<{x:Int, y:Int}> = [];
+			for (t in s.ownedTiles) tilesCopy.push({x: t.x, y: t.y});
+			sidesCopy.push(new SideDef(s.id, s.displayName, s.isAi, unitsCopy, s.startingFunds, tilesCopy));
 		}
 		return new MissionState(id, mapWidth, mapHeight, terrainCopy, legacyTerrain, sidesCopy, victory);
 	}
