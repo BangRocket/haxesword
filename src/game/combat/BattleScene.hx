@@ -114,9 +114,11 @@ class BattleScene {
 			return x >= 2 && x < BattleGrid.W - 2 && y >= 0 && y < BattleGrid.H;
 		};
 
+		// Tiny Swords: woods cells render as bush overlays on top of grass. Reduced
+		// count and clump so the battlefield isn't a hedge maze. Rough is dropped
+		// for now — no Tiny Swords analog at this scale; cells fall back to grass.
 		var features:Array<{profile:TerrainProfile, count:Int, clump:Int}> = [
-			{profile: TerrainProfile.woods(),    count: 5, clump: 2},
-			{profile: TerrainProfile.rough(),    count: 2, clump: 1},
+			{profile: TerrainProfile.woods(), count: 3, clump: 2},
 		];
 
 		for (f in features) {
