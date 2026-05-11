@@ -23,9 +23,11 @@ class TerrainSprites {
 	public static inline var tileW:Int = 64;
 	public static inline var tileH:Int = 64;
 
-	// Resolved sprite ids per kind. The 9 slots are TL / T / TR / L / C / R / BL / B / BR.
+	// Resolved sprite ids per kind. The 9 grass slots are TL/T/TR/L/C/R/BL/B/BR.
+	// Cliff is no longer a paintable kind — cliff faces are emergent from
+	// elevation differences. The cliff-* sprites in the atlas are reserved
+	// for future tall-cliff support.
 	static var grass:Array<SpriteId>;
-	static var cliff:Array<SpriteId>;
 	static var waterDeep:SpriteId;
 	static var bridge:SpriteId;
 	static var bush:SpriteId;
@@ -36,15 +38,6 @@ class TerrainSprites {
 			registry.get("TS_GRASS_L"),  registry.get("TS_GRASS_C"),  registry.get("TS_GRASS_R"),
 			registry.get("TS_GRASS_BL"), registry.get("TS_GRASS_B"),  registry.get("TS_GRASS_BR"),
 		];
-		// Cliff is a vertical strip — only top/middle/bottom variants matter for now.
-		var cliffT = registry.get("TS_CLIFF_T");
-		var cliffM = registry.get("TS_CLIFF_M");
-		var cliffB = registry.get("TS_CLIFF_B");
-		cliff = [
-			cliffT, cliffT, cliffT,
-			cliffM, cliffM, cliffM,
-			cliffB, cliffB, cliffB,
-		];
 		waterDeep = registry.get("TS_WATER_DEEP");
 		bridge    = registry.get("TS_BRIDGE_H");
 		bush      = registry.get("TS_BUSH");
@@ -53,16 +46,7 @@ class TerrainSprites {
 	/** Render a single 64x64 terrain cell at the given grid coordinates. */
 	public static function renderCell(screen:Screen, cellX:Int, cellY:Int,
 	                                  kind:TerrainKind, neighborMask:Int):Void {
-		var pxX = cellX * tileW;
-		var pxY = cellY * tileH;
-		var id = switch (kind) {
-			case Grass:     grass[sliceSlot(neighborMask)];
-			case Cliff:     cliff[sliceSlot(neighborMask)];
-			case WaterDeep: waterDeep;
-			case Bridge:    bridge;
-			case Bush:      bush;
-		};
-		screen.renderSprite(pxX, pxY, id);
+		renderCellAt(screen, cellX * tileW, cellY * tileH, kind, neighborMask);
 	}
 
 	/** Render a single 64x64 terrain cell at exact pixel coordinates. */
@@ -70,7 +54,7 @@ class TerrainSprites {
 	                                    kind:TerrainKind, neighborMask:Int):Void {
 		var id = switch (kind) {
 			case Grass:     grass[sliceSlot(neighborMask)];
-			case Cliff:     cliff[sliceSlot(neighborMask)];
+			case Cliff:     grass[sliceSlot(neighborMask)];  // legacy; renders as grass
 			case WaterDeep: waterDeep;
 			case Bridge:    bridge;
 			case Bush:      bush;
@@ -79,26 +63,26 @@ class TerrainSprites {
 	}
 
 	/**
-	 * 16-combination → 9-slot selection. The mask convention is "1 means the
-	 * neighbor IS the same kind"; we look at which faces are EDGES (different
-	 * kind) to pick the slice with matching transparent edges.
+	 * 16-combination → 9-slot selection. The mask bit set on a side means
+	 * "an edge is needed there" (the neighbor in that direction is lower
+	 * elevation, so the plateau has a cliff face on that side).
 	 */
-	static inline function sliceSlot(mask:Int):Int {
-		var n = (mask & 1) == 0;   // north is different
-		var e = (mask & 2) == 0;   // east is different
-		var s = (mask & 4) == 0;   // south is different
-		var w = (mask & 8) == 0;   // west is different
-		// Corners: two adjacent edges different.
+	public static inline function sliceSlot(mask:Int):Int {
+		var n = (mask & 1) != 0;   // edge needed on top
+		var e = (mask & 2) != 0;
+		var s = (mask & 4) != 0;
+		var w = (mask & 8) != 0;
+		// Corners: two adjacent edges.
 		if (n && w) return 0;       // TL
 		if (n && e) return 2;       // TR
 		if (s && w) return 6;       // BL
 		if (s && e) return 8;       // BR
-		// Edges: one edge different.
+		// Edges: one edge.
 		if (n) return 1;            // T
 		if (s) return 7;            // B
 		if (w) return 3;            // L
 		if (e) return 5;            // R
-		// All neighbors match → center fill.
+		// No edges → center fill.
 		return 4;
 	}
 }

@@ -159,52 +159,23 @@ class BattleScene {
 			grid.setTerrain(bx, ry, TerrainProfile.bridge());
 		}
 
-		seedElevation(rng, safe);
+		seedElevation();
 	}
 
 	/**
-	 * Paint a small-plus +1 hill in the middle-ish of the map using the
-	 * named ELEV1_R*_C* tiles from terrain_16. The plus footprint is
-	 * 4×4 cells with the four corners empty — exactly mirroring the demo
-	 * layout in the atlas. Future passes can place ELEV2 / ELEV3 chunks
-	 * and ramp connectors with the same approach.
+	 * Assign per-cell elevation for the Tiny Swords renderer. Convention:
+	 *   0 = water level (river / shoal / bridge cells)
+	 *   1 = ground level (plain, road, woods/bush, rough, plain bridge)
+	 *   2 = raised plateau (currently unused; reserved for future authoring)
+	 *
+	 * The renderer compares each grass cell's elevation to its 4 cardinal
+	 * neighbors; sides with a LOWER neighbor get a cliff-edge sprite. Off-map
+	 * counts as lower so the map perimeter reads as a plateau.
 	 */
-	function seedElevation(rng:Void->Float, safe:Int->Int->Bool):Void {
-		// Anchor a single small-plus hill in the right half of the map so
-		// the player has to scroll to see it on first load.
-		var anchorX = BattleGrid.W - 8;
-		var anchorY = 4 + Std.int(rng() * 4);
-		paintElev1Plus(anchorX, anchorY, safe);
-
-		// One valley patch on the left half so something interesting sits
-		// near the human deployment.
-		var vx = 4 + Std.int(rng() * 4);
-		var vy = 2 + Std.int(rng() * (BattleGrid.H - 4));
-		for (dy in -1...2) {
-			for (dx in -1...2) {
-				var x = vx + dx;
-				var y = vy + dy;
-				if (safe(x, y) && grid.elevationAt(x, y) == 0) grid.setElevation(x, y, -1);
-			}
-		}
-	}
-
-	/**
-	 * Stamp an ELEV1 4×4 plus footprint anchored at top-left (ax, ay).
-	 * The 12 populated cells get elevation = 1 and the matching named
-	 * tile from `terrain_16`. Corners stay empty.
-	 */
-	function paintElev1Plus(ax:Int, ay:Int, safe:Int->Int->Bool):Void {
-		for (r in 0...4) {
-			for (c in 0...4) {
-				// Skip the four corners of the 4x4 (the plus footprint).
-				if ((r == 0 || r == 3) && (c == 0 || c == 3)) continue;
-				var x = ax + c;
-				var y = ay + r;
-				if (!safe(x, y)) continue;
-				grid.setElevation(x, y, 1);
-				grid.setElevationTile(x, y, 'ELEV1_R${r}_C${c}');
-			}
+	function seedElevation():Void {
+		for (i in 0...grid.terrain.length) {
+			var name = grid.terrain[i].name;
+			grid.elevation[i] = (name == "Water" || name == "River" || name == "Bridge") ? 0 : 1;
 		}
 	}
 

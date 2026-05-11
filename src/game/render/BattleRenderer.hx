@@ -94,14 +94,17 @@ class BattleRenderer {
 				var px = cellPx(scene, x);
 				var py = cellPy(scene, y);
 
-				// Bush and Bridge sprites have transparent regions; render Grass
-				// underneath them so the cell isn't see-through to the void.
-				if (kind == Bush || kind == Bridge) {
-					TerrainSprites.renderCellAt(screen, px, py, Grass,
-						neighborMask(grid, x, y, Grass));
+				// Grass tiles use a 9-slice based on which sides have a lower
+				// neighbor (cliff edges); other surfaces draw a single tile.
+				var mask = lowerNeighborMask(grid, x, y);
+				if (kind == Bush) {
+					// Bush overlay sits on grass; render the grass underneath.
+					TerrainSprites.renderCellAt(screen, px, py, Grass, mask);
+				} else if (kind == Bridge) {
+					// Bridges typically span water — render water beneath.
+					TerrainSprites.renderCellAt(screen, px, py, WaterDeep, 0);
 				}
-				TerrainSprites.renderCellAt(screen, px, py, kind,
-					neighborMask(grid, x, y, kind));
+				TerrainSprites.renderCellAt(screen, px, py, kind, mask);
 
 				// Translucent overlay layer for movement/attack range, hover,
 				// preview, fog. Opaque sprites underneath stay legible.
@@ -544,21 +547,23 @@ class BattleRenderer {
 	}
 
 	/**
-	 * 4-bit cardinal-neighbor mask for 9-slice picking. Bits set when the
-	 * neighbor in that direction has the SAME TerrainKind as `kind`.
-	 * Off-map neighbors count as "same" so perimeter cells get center fill.
+	 * 4-bit cardinal mask: bit set when the neighbor in that direction has
+	 * LOWER elevation than the cell at (x,y). Off-map neighbors count as
+	 * lower so the map edges show cliff faces (the playable area reads as a
+	 * plateau surrounded by void/water, matching the Tiny Swords promo look).
 	 */
-	static function neighborMask(grid:BattleGrid, x:Int, y:Int, kind:TerrainKind):Int {
+	static function lowerNeighborMask(grid:BattleGrid, x:Int, y:Int):Int {
+		var elev = grid.elevation[grid.cellIndex(x, y)];
 		var mask = 0;
-		if (sameKindAt(grid, x,     y - 1, kind)) mask |= 1;  // N
-		if (sameKindAt(grid, x + 1, y,     kind)) mask |= 2;  // E
-		if (sameKindAt(grid, x,     y + 1, kind)) mask |= 4;  // S
-		if (sameKindAt(grid, x - 1, y,     kind)) mask |= 8;  // W
+		if (lowerAt(grid, x,     y - 1, elev)) mask |= 1;  // N
+		if (lowerAt(grid, x + 1, y,     elev)) mask |= 2;  // E
+		if (lowerAt(grid, x,     y + 1, elev)) mask |= 4;  // S
+		if (lowerAt(grid, x - 1, y,     elev)) mask |= 8;  // W
 		return mask;
 	}
 
-	static inline function sameKindAt(grid:BattleGrid, cx:Int, cy:Int, kind:TerrainKind):Bool {
+	static inline function lowerAt(grid:BattleGrid, cx:Int, cy:Int, refElev:Int):Bool {
 		if (cx < 0 || cy < 0 || cx >= BattleGrid.W || cy >= BattleGrid.H) return true;
-		return profileToKind(grid.terrain[grid.cellIndex(cx, cy)]) == kind;
+		return grid.elevation[grid.cellIndex(cx, cy)] < refElev;
 	}
 }
