@@ -8,9 +8,27 @@ Three helpers for authoring `res/atlases/*.json`:
 
 ## Requires
 
-Python 3.10+ and [Pillow](https://pillow.readthedocs.io/).
+Python 3.9+ and [Pillow](https://pillow.readthedocs.io/).
 
 The script declares Pillow as a PEP-723 dependency, so [`uv`](https://docs.astral.sh/uv/) handles the setup automatically — nothing to install. If you'd rather use system Python, `pip install --user Pillow` works too.
+
+### macOS + the `name` subcommand: Tkinter
+
+The interactive `name` subcommand needs Tkinter. uv-managed Python builds and Homebrew's Python don't include Tk by default; **Apple's bundled `/usr/bin/python3` does**. The easy fix on macOS is to pin uv to Apple's Python:
+
+```bash
+uv run --python /usr/bin/python3 tools/atlas_tool/atlas_tool.py name ...
+```
+
+Or `alias atlas_tool='uv run --python /usr/bin/python3 tools/atlas_tool/atlas_tool.py'` if you'll run it often.
+
+Alternatives if you don't want the Apple-Python pin:
+
+- `brew install python-tk@3.13` (or the version matching your Homebrew Python).
+- Install Python from python.org (bundles Tk).
+- Use a uv-managed standalone Python from a Tk-enabled build: `uv python install 3.13` then `uv run --python 3.13 ...` (recent uv versions include Tk in standalone builds).
+
+The other two subcommands (`overlay`, `preview`) don't need Tk and work with any Python.
 
 ## Usage
 
