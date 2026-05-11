@@ -1,9 +1,10 @@
 # atlas_tool
 
-Two helpers for authoring `res/atlases/*.json`:
+Three helpers for authoring `res/atlases/*.json`:
 
 - `overlay` — burn red grid lines + `(col,row)` labels onto a tilesheet PNG so you can read coordinates by eye.
 - `preview` — render a labeled montage of every named sprite in an atlas JSON, to verify each key resolves to the cell you expect.
+- `name` — interactive Tk window: click a cell, type a name, save to the atlas JSON.
 
 ## Requires
 
@@ -31,7 +32,22 @@ python3 tools/atlas_tool/atlas_tool.py overlay \
 # Preview every named sprite in an atlas JSON.
 python3 tools/atlas_tool/atlas_tool.py preview res/atlases/terrain.json
 # Writes res/atlases/terrain.preview.png with each sprite labeled.
+
+# Interactive sprite naming (opens a Tk window):
+python3 tools/atlas_tool/atlas_tool.py name \
+  res/sprites/tiny_swords/Tileset/Tilemap_color1.png \
+  res/atlases/terrain.json
 ```
+
+## `name` window behavior
+
+- Left pane shows the tilesheet with a red grid and `(col,row)` labels in each cell. Existing named cells get a green outline; the currently selected cell gets a yellow outline.
+- Click a cell to select. The cell's existing names (if any) appear in the sidebar; the first pre-fills the entry field.
+- Type a sprite name and press Enter (or click "Save"). The atlas JSON is rewritten immediately, preserving its indentation style.
+- Right-click a cell (or click "Delete at cell") removes all named sprites pointing there. No confirm dialog — instant.
+- Click an entry in the right-pane listbox to jump the selection to its cell.
+
+The tool auto-detects which atlas sheet to write into based on the PNG you opened (first sheet whose atlas entry references that image). Use `--sheet <name>` to override if your atlas has multiple sheets backed by the same image.
 
 ## How `preview` resolves image paths
 
