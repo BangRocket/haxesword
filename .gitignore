@@ -9,6 +9,10 @@ out/
 res/.tmp/
 tools/*/build/
 
+# atlas_tool generated output
+*.labeled.png
+*.preview.png
+
 # macOS
 .DS_Store
 
