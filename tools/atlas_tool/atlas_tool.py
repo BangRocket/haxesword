@@ -37,12 +37,317 @@ except ImportError:
 
 
 DEFAULT_TILE = 64
+DEFAULT_PORT = 8765
 GRID_COLOR = (255, 64, 64, 220)
 LABEL_FILL = (255, 255, 255, 255)
 LABEL_OUTLINE = (0, 0, 0, 255)
 MONTAGE_BG = (32, 32, 40, 255)
 MONTAGE_LABEL = (240, 240, 240, 255)
 PER_ROW = 6   # sprites per row in preview montage
+
+
+# Server-rendered HTML for the `name` subcommand. The two `/*__…__*/null`
+# tokens get replaced at request time with JSON-serialized config + sprites,
+# so the page is self-contained — no follow-up fetch needed on first load.
+_HTML_TEMPLATE = r"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>atlas namer</title>
+<style>
+  :root {
+    --bg: #1c1c22;
+    --panel: #26262e;
+    --text: #e6e6ea;
+    --muted: #9aa0a8;
+    --grid: rgba(255, 64, 64, 0.75);
+    --named: #40c060;
+    --selected: #ffd040;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    display: flex;
+    height: 100vh;
+    overflow: hidden;
+  }
+  #canvas-wrap {
+    flex: 1;
+    overflow: auto;
+    padding: 16px;
+  }
+  #sheet {
+    position: relative;
+    display: inline-block;
+    line-height: 0;
+    box-shadow: 0 0 0 1px #000;
+  }
+  #sheet img {
+    display: block;
+    image-rendering: pixelated;
+  }
+  #cells {
+    position: absolute;
+    inset: 0;
+  }
+  .cell {
+    position: absolute;
+    border: 1px solid var(--grid);
+    cursor: pointer;
+  }
+  .cell .label {
+    position: absolute;
+    top: 1px;
+    left: 2px;
+    font: bold 9px/1 monospace;
+    color: #fff;
+    text-shadow:
+      -1px -1px 0 #000, 1px -1px 0 #000,
+      -1px  1px 0 #000, 1px  1px 0 #000;
+    pointer-events: none;
+  }
+  .cell.named { border: 2px solid var(--named); }
+  .cell.selected { border: 3px solid var(--selected); z-index: 2; }
+  .cell.named.selected { border: 3px solid var(--selected); }
+
+  #sidebar {
+    width: 320px;
+    background: var(--panel);
+    padding: 14px 16px;
+    overflow-y: auto;
+    border-left: 1px solid #000;
+  }
+  #sidebar h2 {
+    margin: 0 0 12px 0;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .meta { color: var(--muted); font-size: 11px; margin-bottom: 4px; }
+  .meta strong { color: var(--text); }
+  #selected-info {
+    margin: 16px 0 6px 0;
+    font-weight: 600;
+  }
+  #existing-info {
+    color: var(--muted);
+    font-size: 12px;
+    margin-bottom: 8px;
+    min-height: 1.4em;
+  }
+  input[type=text] {
+    width: 100%;
+    padding: 8px 10px;
+    background: #16161c;
+    color: var(--text);
+    border: 1px solid #444;
+    border-radius: 4px;
+    font: inherit;
+  }
+  input[type=text]:focus {
+    outline: none;
+    border-color: var(--selected);
+  }
+  .btn-row { display: flex; gap: 6px; margin-top: 8px; }
+  button {
+    padding: 7px 11px;
+    background: #2f3038;
+    color: var(--text);
+    border: 1px solid #3a3b44;
+    border-radius: 4px;
+    font: inherit;
+    cursor: pointer;
+  }
+  button:hover { background: #3a3b44; }
+  button.primary { background: #2d5fa3; border-color: #3a72bd; }
+  button.primary:hover { background: #3a72bd; }
+  button.danger { background: #883b3b; border-color: #a04848; }
+  button.danger:hover { background: #a04848; }
+  hr { border: none; border-top: 1px solid #3a3b44; margin: 14px 0; }
+  #names-list { max-height: calc(100vh - 460px); overflow-y: auto; }
+  .name-row {
+    padding: 6px 8px;
+    cursor: pointer;
+    border-radius: 3px;
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+  }
+  .name-row:hover { background: #34353f; }
+  .name-row .coord { color: var(--muted); }
+  .name-row.active { background: #3a4555; }
+  .hint { color: var(--muted); font-size: 11px; margin-top: 6px; }
+</style>
+</head>
+<body>
+  <div id="canvas-wrap">
+    <div id="sheet">
+      <img src="/image" id="bg">
+      <div id="cells"></div>
+    </div>
+  </div>
+  <div id="sidebar">
+    <h2>atlas namer</h2>
+    <div class="meta">sheet: <strong id="meta-sheet"></strong></div>
+    <div class="meta">atlas: <strong id="meta-atlas"></strong></div>
+    <div class="meta">png:   <strong id="meta-png"></strong></div>
+    <div class="meta">tile:  <strong id="meta-tile"></strong></div>
+
+    <div id="selected-info">no cell selected</div>
+    <div id="existing-info"></div>
+
+    <input type="text" id="name-input" placeholder="sprite name (e.g. TS_GRASS_C)" autocomplete="off">
+    <div class="btn-row">
+      <button id="save-btn" class="primary">Save (Enter)</button>
+      <button id="delete-btn" class="danger">Delete at cell</button>
+    </div>
+    <div class="hint">Right-click a cell to clear its names. Click a list entry to jump to it.</div>
+
+    <hr>
+    <h2>named in this sheet</h2>
+    <div id="names-list"></div>
+  </div>
+
+<script>
+"use strict";
+const CONFIG = /*__CONFIG__*/null;
+let sprites = /*__SPRITES__*/null;
+let selected = null;  // {col, row} or null
+
+function namesAt(sheet, col, row) {
+  return Object.entries(sprites)
+    .filter(([, s]) => s.sheet === sheet && s.col === col && s.row === row)
+    .map(([n]) => n);
+}
+
+function renderMeta() {
+  document.getElementById("meta-sheet").textContent = CONFIG.sheetName;
+  document.getElementById("meta-atlas").textContent = CONFIG.atlasName;
+  document.getElementById("meta-png").textContent   = CONFIG.pngName;
+  document.getElementById("meta-tile").textContent  =
+    `${CONFIG.tile}px (${CONFIG.cols}×${CONFIG.rows})`;
+  document.getElementById("sheet").style.width  = CONFIG.imageW + "px";
+  document.getElementById("sheet").style.height = CONFIG.imageH + "px";
+}
+
+function renderGrid() {
+  const wrap = document.getElementById("cells");
+  wrap.innerHTML = "";
+  for (let r = 0; r < CONFIG.rows; r++) {
+    for (let c = 0; c < CONFIG.cols; c++) {
+      const cell = document.createElement("div");
+      cell.className = "cell";
+      cell.style.left   = c * CONFIG.tile + "px";
+      cell.style.top    = r * CONFIG.tile + "px";
+      cell.style.width  = CONFIG.tile + "px";
+      cell.style.height = CONFIG.tile + "px";
+      cell.dataset.col = c;
+      cell.dataset.row = r;
+      const label = document.createElement("span");
+      label.className = "label";
+      label.textContent = `${c},${r}`;
+      cell.appendChild(label);
+      if (namesAt(CONFIG.sheetName, c, r).length) cell.classList.add("named");
+      if (selected && selected.col === c && selected.row === r) cell.classList.add("selected");
+      cell.addEventListener("click",       () => selectCell(c, r));
+      cell.addEventListener("contextmenu", (e) => { e.preventDefault(); deleteCell(c, r); });
+      wrap.appendChild(cell);
+    }
+  }
+}
+
+function renderNamesList() {
+  const list = document.getElementById("names-list");
+  list.innerHTML = "";
+  const entries = Object.entries(sprites)
+    .filter(([, s]) => s.sheet === CONFIG.sheetName && "col" in s && "row" in s)
+    .sort((a, b) => a[1].row - b[1].row || a[1].col - b[1].col);
+  for (const [name, s] of entries) {
+    const row = document.createElement("div");
+    row.className = "name-row";
+    if (selected && selected.col === s.col && selected.row === s.row) row.classList.add("active");
+    const n = document.createElement("span");
+    n.textContent = name;
+    const coord = document.createElement("span");
+    coord.className = "coord";
+    coord.textContent = `(${s.col}, ${s.row})`;
+    row.appendChild(n);
+    row.appendChild(coord);
+    row.addEventListener("click", () => selectCell(s.col, s.row));
+    list.appendChild(row);
+  }
+}
+
+function renderSelection() {
+  if (!selected) {
+    document.getElementById("selected-info").textContent = "no cell selected";
+    document.getElementById("existing-info").textContent = "";
+    return;
+  }
+  document.getElementById("selected-info").textContent =
+    `selected: (${selected.col}, ${selected.row})`;
+  const existing = namesAt(CONFIG.sheetName, selected.col, selected.row);
+  document.getElementById("existing-info").textContent =
+    existing.length ? `existing: ${existing.join(", ")}` : "(no name yet)";
+  const input = document.getElementById("name-input");
+  input.value = existing[0] || "";
+  input.focus();
+  input.select();
+}
+
+function selectCell(c, r) {
+  selected = { col: c, row: r };
+  renderGrid();
+  renderNamesList();
+  renderSelection();
+}
+
+async function save() {
+  if (!selected) return;
+  const name = document.getElementById("name-input").value.trim();
+  if (!name) return;
+  const r = await fetch("/sprite/save", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, sheet: CONFIG.sheetName, col: selected.col, row: selected.row }),
+  });
+  if (!r.ok) { alert("save failed: " + await r.text()); return; }
+  sprites = await r.json();
+  renderGrid();
+  renderNamesList();
+  renderSelection();
+}
+
+async function deleteCell(col, row) {
+  const r = await fetch("/sprite/delete", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sheet: CONFIG.sheetName, col, row }),
+  });
+  if (!r.ok) { alert("delete failed: " + await r.text()); return; }
+  sprites = await r.json();
+  renderGrid();
+  renderNamesList();
+  renderSelection();
+}
+
+document.getElementById("save-btn").addEventListener("click", save);
+document.getElementById("delete-btn").addEventListener("click", () => {
+  if (selected) deleteCell(selected.col, selected.row);
+});
+document.getElementById("name-input").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") save();
+});
+
+renderMeta();
+renderGrid();
+renderNamesList();
+</script>
+</body>
+</html>
+"""
 
 
 # ---------- overlay ----------------------------------------------------------
@@ -163,17 +468,12 @@ def cmd_preview(args: argparse.Namespace) -> int:
     return 0
 
 
-# ---------- name (interactive) ----------------------------------------------
+# ---------- name (browser-served) -------------------------------------------
 
 def cmd_name(args: argparse.Namespace) -> int:
-    # Lazy-import Tk so the static subcommands keep working if Tk is broken.
-    try:
-        import tkinter as tk
-        from tkinter import messagebox
-        from PIL import ImageTk
-    except ImportError as e:
-        sys.stderr.write(f"tkinter / PIL.ImageTk not available: {e}\n")
-        return 1
+    import http.server
+    import socketserver
+    import webbrowser
 
     png_path = Path(args.png).resolve()
     atlas_path = Path(args.atlas).resolve()
@@ -186,43 +486,181 @@ def cmd_name(args: argparse.Namespace) -> int:
         sys.stderr.write(f"atlas not found: {atlas_path}\n")
         return 1
 
-    # Atlas image paths are relative to `res/` (where hxd.Res reads). The
-    # atlas JSON lives at `res/atlases/<name>.json` so res_root is its parent's parent.
+    # Atlas image paths are relative to `res/` (where hxd.Res reads).
     res_root = atlas_path.parent.parent
     rel_png = _try_relative(png_path, res_root)
 
     atlas = _AtlasDoc(atlas_path)
-    sheet_name = args.sheet
+    sheet_name = args.sheet or atlas.find_sheet_for_image(rel_png)
     if sheet_name is None:
-        sheet_name = atlas.find_sheet_for_image(rel_png)
-        if sheet_name is None:
-            sys.stderr.write(
-                f"no atlas entry references image '{rel_png}'.\n"
-                f"add one to {atlas_path} or pass --sheet <existing-name>.\n"
-            )
-            return 1
+        sys.stderr.write(
+            f"no atlas entry references image '{rel_png}'.\n"
+            f"add one to {atlas_path} or pass --sheet <existing-name>.\n"
+        )
+        return 1
 
     src_img = Image.open(png_path).convert("RGBA")
     cols = src_img.width // tile
     rows = src_img.height // tile
     if cols == 0 or rows == 0:
         sys.stderr.write(
-            f"image {png_path} ({src_img.width}x{src_img.height}) too small for tile size {tile}\n"
+            f"image {png_path} ({src_img.width}x{src_img.height}) too small for tile {tile}\n"
         )
         return 1
 
-    app = _NamerApp(
-        tk, ImageTk,
-        src_img=src_img,
+    image_bytes = png_path.read_bytes()
+
+    handler_cls = _make_handler(
         atlas=atlas,
         sheet_name=sheet_name,
-        tile=tile,
+        image_bytes=image_bytes,
         cols=cols,
         rows=rows,
-        title=f"atlas namer — {png_path.name} → {atlas_path.name}",
+        tile=tile,
+        image_w=src_img.width,
+        image_h=src_img.height,
+        atlas_name=atlas_path.name,
+        png_name=png_path.name,
     )
-    app.run()
+
+    try:
+        httpd = socketserver.TCPServer(("127.0.0.1", args.port), handler_cls)
+    except OSError as e:
+        sys.stderr.write(
+            f"could not bind 127.0.0.1:{args.port} ({e}). "
+            f"pass --port <n> to pick a different port.\n"
+        )
+        return 1
+
+    url = f"http://127.0.0.1:{args.port}/"
+    print(f"atlas namer  →  {url}  (Ctrl-C to stop)")
+    if not args.no_open:
+        webbrowser.open(url)
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        print()
+    finally:
+        httpd.server_close()
     return 0
+
+
+def _make_handler(
+    *,
+    atlas: "_AtlasDoc",
+    sheet_name: str,
+    image_bytes: bytes,
+    cols: int,
+    rows: int,
+    tile: int,
+    image_w: int,
+    image_h: int,
+    atlas_name: str,
+    png_name: str,
+):
+    import http.server
+
+    config = {
+        "cols": cols,
+        "rows": rows,
+        "tile": tile,
+        "imageW": image_w,
+        "imageH": image_h,
+        "sheetName": sheet_name,
+        "atlasName": atlas_name,
+        "pngName": png_name,
+    }
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+
+        def log_message(self, fmt, *args):
+            # Quieter — only print errors.
+            return
+
+        # ---- GET routing ----
+        def do_GET(self):
+            if self.path == "/":
+                self._send_html()
+            elif self.path == "/image":
+                self._send_bytes(image_bytes, "image/png")
+            elif self.path == "/sprites":
+                self._send_json(atlas.sprites)
+            else:
+                self.send_error(404)
+
+        # ---- POST routing ----
+        def do_POST(self):
+            length = int(self.headers.get("Content-Length", 0))
+            try:
+                body = json.loads(self.rfile.read(length))
+            except json.JSONDecodeError:
+                self.send_error(400, "invalid json body")
+                return
+            if self.path == "/sprite/save":
+                self._handle_save(body)
+            elif self.path == "/sprite/delete":
+                self._handle_delete(body)
+            else:
+                self.send_error(404)
+
+        # ---- handlers ----
+        def _handle_save(self, body):
+            try:
+                name = str(body["name"]).strip()
+                sheet = str(body["sheet"])
+                col = int(body["col"])
+                row = int(body["row"])
+            except (KeyError, TypeError, ValueError) as e:
+                self.send_error(400, f"bad body: {e}")
+                return
+            if not name:
+                self.send_error(400, "name empty")
+                return
+            atlas.set_sprite(name, sheet, col, row)
+            atlas.save()
+            self._send_json(atlas.sprites)
+
+        def _handle_delete(self, body):
+            try:
+                sheet = str(body["sheet"])
+                col = int(body["col"])
+                row = int(body["row"])
+            except (KeyError, TypeError, ValueError) as e:
+                self.send_error(400, f"bad body: {e}")
+                return
+            for name in atlas.names_at(sheet, col, row):
+                atlas.remove_sprite(name)
+            atlas.save()
+            self._send_json(atlas.sprites)
+
+        # ---- helpers ----
+        def _send_html(self):
+            html = _HTML_TEMPLATE.replace(
+                "/*__CONFIG__*/null", json.dumps(config)
+            ).replace(
+                "/*__SPRITES__*/null", json.dumps(atlas.sprites)
+            )
+            self._send_bytes(html.encode("utf-8"), "text/html; charset=utf-8")
+
+        def _send_bytes(self, data: bytes, ctype: str):
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(data)
+
+        def _send_json(self, obj):
+            self._send_bytes(json.dumps(obj).encode("utf-8"), "application/json")
+
+    return Handler
+
+
+def _try_relative(target: Path, root: Path) -> str:
+    try:
+        return target.relative_to(root).as_posix()
+    except ValueError:
+        return str(target)
 
 
 class _AtlasDoc:
@@ -265,279 +703,20 @@ class _AtlasDoc:
         self._data["sprites"].pop(name, None)
 
     def save(self) -> None:
-        self.path.write_text(
-            json.dumps(self._data, indent=self._indent) + "\n"
+        # Standard json.dumps with indent expands every nested dict — including
+        # each sprite entry — onto multiple lines. For sprite entries the leaf
+        # shape is stable (sheet/col/row), so collapse them back to one line.
+        import re as _re
+        text = json.dumps(self._data, indent=self._indent)
+        pattern = _re.compile(
+            r'\{\s+"sheet": "([^"]+)",\s+"col": (-?\d+),\s+"row": (-?\d+)\s+\}'
         )
-
-
-class _NamerApp:
-    """Tkinter window: click a cell, type a name, save to atlas."""
-
-    GRID_COLOR = "#ff4040"
-    NAMED_OUTLINE = "#40c060"
-    SELECTED_OUTLINE = "#ffd040"
-
-    def __init__(
-        self,
-        tk_mod,
-        imagetk_mod,
-        *,
-        src_img: Image.Image,
-        atlas: "_AtlasDoc",
-        sheet_name: str,
-        tile: int,
-        cols: int,
-        rows: int,
-        title: str,
-    ):
-        self.tk = tk_mod
-        self.imagetk = imagetk_mod
-        self.src_img = src_img
-        self.atlas = atlas
-        self.sheet_name = sheet_name
-        self.tile = tile
-        self.cols = cols
-        self.rows = rows
-
-        self.selected: tuple[int, int] | None = None
-
-        self.root = tk_mod.Tk()
-        self.root.title(title)
-        self._build_ui()
-        self._refresh_canvas()
-        self._refresh_names_list()
-
-    def _build_ui(self) -> None:
-        tk = self.tk
-        main = tk.Frame(self.root)
-        main.pack(fill=tk.BOTH, expand=True)
-
-        # Left: image canvas. Scrolling for large sheets.
-        canvas_frame = tk.Frame(main)
-        canvas_frame.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
-
-        self.canvas = tk.Canvas(
-            canvas_frame,
-            width=min(self.src_img.width, 1200),
-            height=min(self.src_img.height, 800),
-            bg="#202028",
-            highlightthickness=0,
+        text = pattern.sub(
+            lambda m: f'{{ "sheet": "{m.group(1)}", "col": {m.group(2)}, "row": {m.group(3)} }}',
+            text,
         )
-        hbar = tk.Scrollbar(canvas_frame, orient=tk.HORIZONTAL, command=self.canvas.xview)
-        vbar = tk.Scrollbar(canvas_frame, orient=tk.VERTICAL, command=self.canvas.yview)
-        self.canvas.configure(xscrollcommand=hbar.set, yscrollcommand=vbar.set)
-        self.canvas.configure(scrollregion=(0, 0, self.src_img.width, self.src_img.height))
-        hbar.pack(side=tk.BOTTOM, fill=tk.X)
-        vbar.pack(side=tk.RIGHT, fill=tk.Y)
-        self.canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
-        self.canvas.bind("<Button-1>", self._on_left_click)
-        self.canvas.bind("<Button-2>", self._on_right_click)
-        self.canvas.bind("<Button-3>", self._on_right_click)  # X11/Linux right click
+        self.path.write_text(text + "\n")
 
-        # Right: sidebar.
-        side = tk.Frame(main, padx=8, pady=8)
-        side.pack(side=tk.RIGHT, fill=tk.Y)
-
-        tk.Label(side, text=f"sheet: {self.sheet_name}", anchor="w").pack(fill=tk.X)
-        tk.Label(side, text=f"atlas: {self.atlas.path.name}", anchor="w").pack(fill=tk.X)
-        tk.Label(side, text=f"tile: {self.tile}px ({self.cols}×{self.rows})", anchor="w").pack(fill=tk.X)
-
-        tk.Frame(side, height=8).pack()
-        self.selection_label = tk.Label(side, text="(no cell selected)", anchor="w")
-        self.selection_label.pack(fill=tk.X)
-
-        self.existing_label = tk.Label(side, text="", anchor="w", fg="#a0a0a0")
-        self.existing_label.pack(fill=tk.X)
-
-        tk.Frame(side, height=8).pack()
-        tk.Label(side, text="name:", anchor="w").pack(fill=tk.X)
-        self.name_var = tk.StringVar()
-        self.name_entry = tk.Entry(side, textvariable=self.name_var, width=28)
-        self.name_entry.pack(fill=tk.X)
-        self.name_entry.bind("<Return>", self._on_save)
-
-        btn_row = tk.Frame(side)
-        btn_row.pack(fill=tk.X, pady=4)
-        tk.Button(btn_row, text="Save (Enter)", command=self._on_save).pack(side=tk.LEFT)
-        tk.Button(btn_row, text="Delete at cell", command=self._on_delete_at_cell).pack(side=tk.LEFT, padx=4)
-
-        tk.Label(side, text="Right-click a cell to clear its names.", fg="#808080", wraplength=240, justify=tk.LEFT).pack(fill=tk.X, pady=(8, 0))
-
-        tk.Frame(side, height=12).pack()
-        tk.Label(side, text="named sprites in this sheet:", anchor="w").pack(fill=tk.X)
-        list_frame = tk.Frame(side)
-        list_frame.pack(fill=tk.BOTH, expand=True)
-        self.names_list = tk.Listbox(list_frame, height=20, width=32, exportselection=False)
-        ybar = tk.Scrollbar(list_frame, orient=tk.VERTICAL, command=self.names_list.yview)
-        self.names_list.configure(yscrollcommand=ybar.set)
-        ybar.pack(side=tk.RIGHT, fill=tk.Y)
-        self.names_list.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
-        self.names_list.bind("<<ListboxSelect>>", self._on_list_select)
-
-    def run(self) -> None:
-        self.root.mainloop()
-
-    # ---- event handlers ----
-
-    def _on_left_click(self, event) -> None:
-        cx = int(self.canvas.canvasx(event.x))
-        cy = int(self.canvas.canvasy(event.y))
-        col = cx // self.tile
-        row = cy // self.tile
-        if 0 <= col < self.cols and 0 <= row < self.rows:
-            self._select(col, row)
-
-    def _on_right_click(self, event) -> None:
-        cx = int(self.canvas.canvasx(event.x))
-        cy = int(self.canvas.canvasy(event.y))
-        col = cx // self.tile
-        row = cy // self.tile
-        if 0 <= col < self.cols and 0 <= row < self.rows:
-            self._select(col, row)
-            self._on_delete_at_cell()
-
-    def _on_save(self, event=None) -> None:
-        if self.selected is None:
-            return
-        col, row = self.selected
-        name = self.name_var.get().strip()
-        if not name:
-            return
-        self.atlas.set_sprite(name, self.sheet_name, col, row)
-        self.atlas.save()
-        self.name_var.set("")
-        self._refresh_canvas()
-        self._refresh_names_list()
-        self._refresh_selection_text()
-
-    def _on_delete_at_cell(self) -> None:
-        if self.selected is None:
-            return
-        col, row = self.selected
-        names = self.atlas.names_at(self.sheet_name, col, row)
-        if not names:
-            return
-        for name in names:
-            self.atlas.remove_sprite(name)
-        self.atlas.save()
-        self._refresh_canvas()
-        self._refresh_names_list()
-        self._refresh_selection_text()
-
-    def _on_list_select(self, event) -> None:
-        sel = self.names_list.curselection()
-        if not sel:
-            return
-        line = self.names_list.get(sel[0])
-        # Format: "name  (col, row)" — parse coords back out.
-        try:
-            tail = line.rsplit("(", 1)[1].rstrip(")")
-            col_s, row_s = tail.split(",")
-            self._select(int(col_s.strip()), int(row_s.strip()))
-        except (IndexError, ValueError):
-            pass
-
-    # ---- rendering ----
-
-    def _select(self, col: int, row: int) -> None:
-        self.selected = (col, row)
-        self._refresh_canvas()
-        self._refresh_selection_text()
-        existing = self.atlas.names_at(self.sheet_name, col, row)
-        # If exactly one existing name, pre-fill the entry so it can be
-        # overwritten in place. If multiple, show first; user can clear.
-        self.name_var.set(existing[0] if existing else "")
-        self.name_entry.focus_set()
-        self.name_entry.selection_range(0, "end")
-
-    def _refresh_selection_text(self) -> None:
-        if self.selected is None:
-            self.selection_label.config(text="(no cell selected)")
-            self.existing_label.config(text="")
-            return
-        col, row = self.selected
-        self.selection_label.config(text=f"selected: ({col}, {row})")
-        existing = self.atlas.names_at(self.sheet_name, col, row)
-        if existing:
-            self.existing_label.config(text="existing: " + ", ".join(existing))
-        else:
-            self.existing_label.config(text="(no name yet)")
-
-    def _refresh_canvas(self) -> None:
-        # Composite the source image with grid + highlights into a PIL image,
-        # then push to Tk. This is simpler than maintaining a swarm of canvas
-        # primitives and re-creating PhotoImage on every change is fine for
-        # human-paced interaction.
-        img = self.src_img.copy()
-        draw = ImageDraw.Draw(img)
-        # Grid.
-        for c in range(self.cols + 1):
-            x = c * self.tile
-            draw.line([(x, 0), (x, img.height)], fill=(255, 64, 64, 200), width=1)
-        for r in range(self.rows + 1):
-            y = r * self.tile
-            draw.line([(0, y), (img.width, y)], fill=(255, 64, 64, 200), width=1)
-        # Highlight already-named cells.
-        for entry in self.atlas.sprites.values():
-            if entry.get("sheet") != self.sheet_name:
-                continue
-            if "col" not in entry or "row" not in entry:
-                continue
-            c, r = entry["col"], entry["row"]
-            x = c * self.tile
-            y = r * self.tile
-            draw.rectangle(
-                [(x, y), (x + self.tile - 1, y + self.tile - 1)],
-                outline=(64, 192, 96, 255), width=2,
-            )
-        # Highlight the currently selected cell.
-        if self.selected is not None:
-            c, r = self.selected
-            x = c * self.tile
-            y = r * self.tile
-            draw.rectangle(
-                [(x, y), (x + self.tile - 1, y + self.tile - 1)],
-                outline=(255, 208, 64, 255), width=3,
-            )
-        # Coordinate labels in each cell (small).
-        font = _load_font(max(9, self.tile // 8))
-        for c in range(self.cols):
-            for r in range(self.rows):
-                label = f"{c},{r}"
-                _draw_outlined_pil(draw, c * self.tile + 2, r * self.tile + 2, label, font)
-        self._photo = self.imagetk.PhotoImage(img)
-        self.canvas.delete("all")
-        self.canvas.create_image(0, 0, anchor="nw", image=self._photo)
-
-    def _refresh_names_list(self) -> None:
-        self.names_list.delete(0, "end")
-        # Sort by (row, col) to make geometry of the sheet easy to scan.
-        entries = []
-        for name, entry in self.atlas.sprites.items():
-            if entry.get("sheet") != self.sheet_name:
-                continue
-            if "col" not in entry or "row" not in entry:
-                continue
-            entries.append((entry["row"], entry["col"], name))
-        entries.sort()
-        for row, col, name in entries:
-            self.names_list.insert("end", f"{name}  ({col}, {row})")
-
-
-def _draw_outlined_pil(draw, x: int, y: int, text: str, font) -> None:
-    for dx in (-1, 0, 1):
-        for dy in (-1, 0, 1):
-            if dx == 0 and dy == 0:
-                continue
-            draw.text((x + dx, y + dy), text, font=font, fill=(0, 0, 0, 255))
-    draw.text((x, y), text, font=font, fill=(255, 255, 255, 255))
-
-
-def _try_relative(target: Path, root: Path) -> str:
-    try:
-        return target.relative_to(root).as_posix()
-    except ValueError:
-        return str(target)
 
 
 # ---------- helpers ----------------------------------------------------------
@@ -607,7 +786,8 @@ def main(argv: Iterable[str] | None = None) -> int:
     preview.set_defaults(func=cmd_preview)
 
     name = sub.add_parser(
-        "name", help="Interactive: click a cell, type a name, save to atlas"
+        "name",
+        help="Interactive (browser): click a cell, type a name, save to atlas",
     )
     name.add_argument("png", help="Tilesheet PNG to annotate")
     name.add_argument("atlas", help="Atlas JSON to write into")
@@ -617,6 +797,14 @@ def main(argv: Iterable[str] | None = None) -> int:
     )
     name.add_argument(
         "--sheet", help="Atlas sheet name (default: first sheet referencing this PNG)"
+    )
+    name.add_argument(
+        "--port", type=int, default=DEFAULT_PORT,
+        help=f"Local server port (default: {DEFAULT_PORT})",
+    )
+    name.add_argument(
+        "--no-open", action="store_true",
+        help="Skip opening the browser; print the URL only",
     )
     name.set_defaults(func=cmd_name)
 
