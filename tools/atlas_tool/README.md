@@ -8,33 +8,33 @@ Three helpers for authoring `res/atlases/*.json`:
 
 ## Requires
 
-Python 3.10+ and [Pillow](https://pillow.readthedocs.io/):
+Python 3.10+ and [Pillow](https://pillow.readthedocs.io/).
 
-```bash
-pip install --user Pillow
-```
+The script declares Pillow as a PEP-723 dependency, so [`uv`](https://docs.astral.sh/uv/) handles the setup automatically — nothing to install. If you'd rather use system Python, `pip install --user Pillow` works too.
 
 ## Usage
 
+Replace `uv run` with `python3` if you're not using uv.
+
 ```bash
 # Grid overlay (default tile size 64; output beside source as *.labeled.png).
-python3 tools/atlas_tool/atlas_tool.py overlay \
+uv run tools/atlas_tool/atlas_tool.py overlay \
   res/sprites/tiny_swords/Tileset/Tilemap_color1.png
 
 # Different tile size:
-python3 tools/atlas_tool/atlas_tool.py overlay \
+uv run tools/atlas_tool/atlas_tool.py overlay \
   some_image.png --tile-size 32
 
 # Custom output:
-python3 tools/atlas_tool/atlas_tool.py overlay \
+uv run tools/atlas_tool/atlas_tool.py overlay \
   some_image.png --output /tmp/labeled.png
 
 # Preview every named sprite in an atlas JSON.
-python3 tools/atlas_tool/atlas_tool.py preview res/atlases/terrain.json
+uv run tools/atlas_tool/atlas_tool.py preview res/atlases/terrain.json
 # Writes res/atlases/terrain.preview.png with each sprite labeled.
 
 # Interactive sprite naming (opens a Tk window):
-python3 tools/atlas_tool/atlas_tool.py name \
+uv run tools/atlas_tool/atlas_tool.py name \
   res/sprites/tiny_swords/Tileset/Tilemap_color1.png \
   res/atlases/terrain.json
 ```
