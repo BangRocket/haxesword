@@ -25,25 +25,12 @@ class TerrainSprites {
 
 	// Resolved sprite ids per kind. The 9 grass slots are TL/T/TR/L/C/R/BL/B/BR.
 	// Cliff is no longer a paintable kind — cliff faces are emergent from
-	// elevation differences and rendered as overlays via the cliff-* sprites.
+	// elevation differences. The cliff-* sprites in the atlas are reserved
+	// for future tall-cliff support.
 	static var grass:Array<SpriteId>;
 	static var waterDeep:SpriteId;
 	static var bridge:SpriteId;
 	static var bush:SpriteId;
-
-	// Cliff overlay sprites used by `BattleRenderer` to draw walls at cells
-	// whose cardinal neighbors are higher elevation. Tiny Swords convention:
-	// walls face south (the camera), so the bottom-row variants are the only
-	// ones we use for "foot-of-cliff" placement.
-	public static var cliffBM(default, null):SpriteId;
-	public static var cliffBL(default, null):SpriteId;
-	public static var cliffBR(default, null):SpriteId;
-	public static var cliffWaterBM(default, null):SpriteId;
-	public static var cliffWaterBL(default, null):SpriteId;
-	public static var cliffWaterBR(default, null):SpriteId;
-	public static var cliffL(default, null):SpriteId;
-	public static var cliffR(default, null):SpriteId;
-	public static var cliffM(default, null):SpriteId;
 
 	public static function init(registry:SpriteRegistry):Void {
 		grass = [
@@ -54,16 +41,6 @@ class TerrainSprites {
 		waterDeep = registry.get("TS_WATER_DEEP");
 		bridge    = registry.get("TS_BRIDGE_H");
 		bush      = registry.get("TS_BUSH");
-
-		cliffBM       = registry.get("TS_CLIFF_BM");
-		cliffBL       = registry.get("TS_CLIFF_BL");
-		cliffBR       = registry.get("TS_CLIFF_BR");
-		cliffWaterBM  = registry.get("TS_CLIFF_WATER_BM");
-		cliffWaterBL  = registry.get("TS_CLIFF_WATER_BL");
-		cliffWaterBR  = registry.get("TS_CLIFF_WATER_BR");
-		cliffL        = registry.get("TS_CLIFF_L");
-		cliffR        = registry.get("TS_CLIFF_R");
-		cliffM        = registry.get("TS_CLIFF_M");
 	}
 
 	/** Render a single 64x64 terrain cell at the given grid coordinates. */
