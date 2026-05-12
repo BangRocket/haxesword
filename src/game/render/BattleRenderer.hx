@@ -97,6 +97,15 @@ class BattleRenderer {
 				// Grass tiles use a 9-slice based on which sides have a lower
 				// neighbor (cliff edges); other surfaces draw a single tile.
 				var mask = lowerNeighborMask(grid, x, y);
+
+				// Edge/corner grass cells have transparent pixels in their
+				// cliff-face regions. Render water underneath any grass cell
+				// that has a lower neighbor so those transparent gaps show
+				// water instead of black void.
+				if ((kind == Grass || kind == Bush) && mask != 0) {
+					TerrainSprites.renderCellAt(screen, px, py, WaterDeep, 0);
+				}
+
 				if (kind == Bush) {
 					// Bush overlay sits on grass; render the grass underneath.
 					TerrainSprites.renderCellAt(screen, px, py, Grass, mask);
