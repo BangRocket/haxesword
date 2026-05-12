@@ -115,6 +115,13 @@ class BattleRenderer {
 				}
 				TerrainSprites.renderCellAt(screen, px, py, kind, mask);
 
+				// Cliff wall overlay. This cell sits at the foot of a cliff
+				// when any cardinal neighbor has higher elevation. Tiny Swords
+				// cliff sprites are designed to drop "into" the lower cell
+				// from the higher cell visually, so we render them here on the
+				// lower cell, on top of its base surface.
+				renderCliffOverlay(scene, screen, x, y, px, py, kind);
+
 				// Translucent overlay layer for movement/attack range, hover,
 				// preview, fog. Opaque sprites underneath stay legible.
 				var overlayCol:Int = 0;
@@ -574,5 +581,54 @@ class BattleRenderer {
 	static inline function lowerAt(grid:BattleGrid, cx:Int, cy:Int, refElev:Int):Bool {
 		if (cx < 0 || cy < 0 || cx >= BattleGrid.W || cy >= BattleGrid.H) return true;
 		return grid.elevation[grid.cellIndex(cx, cy)] < refElev;
+	}
+
+	static inline function higherAt(grid:BattleGrid, cx:Int, cy:Int, refElev:Int):Bool {
+		if (cx < 0 || cy < 0 || cx >= BattleGrid.W || cy >= BattleGrid.H) return false;
+		return grid.elevation[grid.cellIndex(cx, cy)] > refElev;
+	}
+
+	/**
+	 * Draw a stone-wall sprite on top of this cell's surface when an adjacent
+	 * cardinal neighbor has higher elevation. Tiny Swords convention: cliff
+	 * walls face south (the camera) — north-facing walls render TS_CLIFF_BM /
+	 * BL / BR (with WATER_ variants when this cell is water). For east- and
+	 * west-facing drops (vertical walls in screen space) we fall back to the
+	 * `TS_CLIFF_L` / `_R` side variants.
+	 */
+	static function renderCliffOverlay(
+		scene:BattleScene, screen:Screen,
+		x:Int, y:Int, px:Int, py:Int, kind:TerrainKind
+	):Void {
+		var grid = scene.grid;
+		var elev = grid.elevation[grid.cellIndex(x, y)];
+		var nHigher = higherAt(grid, x,     y - 1, elev);
+		var eHigher = higherAt(grid, x + 1, y,     elev);
+		var wHigher = higherAt(grid, x - 1, y,     elev);
+		if (!nHigher && !eHigher && !wHigher) return;
+
+		var isWater = (kind == WaterDeep);
+
+		if (nHigher) {
+			// North-facing wall sits along the top edge of this cell.
+			// Corner variants when an adjacent E/W neighbor is also higher
+			// (i.e. the wall turns the corner here).
+			var sprite:SpriteId;
+			if (wHigher) {
+				sprite = isWater ? TerrainSprites.cliffWaterBL : TerrainSprites.cliffBL;
+			} else if (eHigher) {
+				sprite = isWater ? TerrainSprites.cliffWaterBR : TerrainSprites.cliffBR;
+			} else {
+				sprite = isWater ? TerrainSprites.cliffWaterBM : TerrainSprites.cliffBM;
+			}
+			screen.renderSprite(px, py, sprite);
+		} else if (eHigher) {
+			// East-facing wall (higher neighbor to the east): use the cliff-L
+			// variant (grass-on-left + cliff face on right works as a "wall
+			// facing east into this cell").
+			screen.renderSprite(px, py, TerrainSprites.cliffL);
+		} else if (wHigher) {
+			screen.renderSprite(px, py, TerrainSprites.cliffR);
+		}
 	}
 }
